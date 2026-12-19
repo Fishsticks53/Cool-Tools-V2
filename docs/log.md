@@ -1,4 +1,5 @@
 # Change log
 
+- **2026-12-19**: Stage 3a (AgentSync instructions) implemented. Agent file locations checked against each vendor's documentation: Claude Code `~/.claude/CLAUDE.md` and `<project>/CLAUDE.md`; Codex `$CODEX_HOME/AGENTS.md` (default `~/.codex`) and `<project>/AGENTS.md`; Antigravity `~/.gemini/GEMINI.md` and `<project>/.agents/AGENTS.md` (kept apart from Codex's root AGENTS.md, which Antigravity also reads). The app writes only between `<!-- cooltools:agentsync begin … -->` and `<!-- cooltools:agentsync end -->`; hand-written text is kept and line endings are preserved.
 - **2026-12-19**: Stage 2 (CodePack) implemented: pruned top-down walk with nested ignore files, whole-file secret scan, greedy Markdown bundles with safe fences, deterministic ZIP (fixed entry order, timestamps and permissions), refusal to write inside the scanned project, progress and cancel in the UI.
 - **2026-12-19**: Fresh rebuild started in Cool-Tools-V2. Stage 0 (workspace, core, platform, app shell) and Stage 1 (JSONLab with the hybrid editor) implemented. Docs copied from the old repository: BRD, SRS, ADR-002, UI design, V4 diagnosis, icons.

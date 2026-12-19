@@ -809,6 +809,7 @@ dependencies = [
 name = "cooltools"
 version = "0.1.0"
 dependencies = [
+ "cooltools-agentsync",
  "cooltools-codepack",
  "cooltools-core",
  "cooltools-jsonlab",
@@ -817,6 +818,16 @@ dependencies = [
  "serde_json",
  "slint",
  "slint-build",
+ "tempfile",
+]
+
+[[package]]
+name = "cooltools-agentsync"
+version = "0.1.0"
+dependencies = [
+ "cooltools-core",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 

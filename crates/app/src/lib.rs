@@ -4,6 +4,7 @@
 
 slint::include_modules!();
 
+pub mod agentsync_vm;
 pub mod codepack_vm;
 pub mod jsonlab_vm;
 pub mod lines;
@@ -229,6 +230,7 @@ pub fn setup(ui: &AppWindow) {
     ui.global::<Settings>().set_notice(settings_notice.into());
     jsonlab_vm::install(&ui);
     codepack_vm::install(&ui);
+    agentsync_vm::install(&ui);
 
     let nav = ui.global::<Nav>();
     let w = ui.as_weak();

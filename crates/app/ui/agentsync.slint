@@ -1,0 +1,340 @@
+// AgentSync (UI design §6.1): one set of instructions for every agent,
+// with a per-agent addition or replacement, reviewed as a diff before any
+// file is written.
+
+import { TextEdit, ListView, CheckBox, ComboBox, LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, Card, Chip, PageHeading, PathField, Banner, Segmented, SectionLabel } from "widgets.slint";
+
+export struct AgentStatus {
+    name: string,
+    state: string,
+    tone: int,
+    path: string,
+}
+
+export struct ReviewItem {
+    name: string,
+    path: string,
+    state: string,
+    tone: int,
+    summary: string,
+}
+
+// tag: 0 same, 1 added, 2 removed
+export struct DiffRow {
+    tag: int,
+    text: string,
+}
+
+export global AgentSync {
+    in-out property <int> scope: 0;
+    in property <string> project-folder;
+    in-out property <int> tab: 0;
+    in-out property <string> editor-text;
+    in-out property <int> agent-mode: 0;
+    in-out property <int> preview-which: 0;
+    in property <string> preview-title;
+    in property <string> preview-path;
+    in property <string> preview-text;
+    in property <[AgentStatus]> statuses;
+    in property <string> shadow-warning;
+
+    in-out property <bool> apply-claude: true;
+    in-out property <bool> apply-codex: true;
+    in-out property <bool> apply-antigravity: true;
+
+    in property <bool> review-visible;
+    in property <[ReviewItem]> review-items;
+    in-out property <int> review-tab: 0;
+    in property <[DiffRow]> review-diff;
+    in property <string> review-path;
+    in property <string> review-summary;
+    in property <bool> needs-confirm;
+    in-out property <bool> confirm-drift;
+    in property <int> apply-count;
+
+    in property <[string]> preset-names;
+    in-out property <int> preset-index: 0;
+    in property <bool> preset-builtin;
+    in-out property <string> new-preset-name;
+
+    in property <string> error-text;
+    in property <string> notice;
+
+    callback scope-changed(int);
+    callback browse-project();
+    callback refresh();
+    callback tab-changed(int);
+    callback editor-edited(string);
+    callback mode-changed(int);
+    callback preview-changed(int);
+    callback review();
+    callback review-tab-changed(int);
+    callback apply();
+    callback close-review();
+    callback load-preset();
+    callback save-preset();
+    callback delete-preset();
+    callback export-presets();
+    callback import-presets();
+    callback dismiss-error();
+}
+
+component DiffView inherits Rectangle {
+    in property <[DiffRow]> rows;
+    background: Theme.surface;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+    ListView {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        for row in root.rows: Rectangle {
+            height: 20px;
+            background: row.tag == 1 ? Theme.ok-bg : row.tag == 2 ? Theme.danger-bg : transparent;
+            HorizontalLayout {
+                padding-left: 8px;
+                spacing: 8px;
+                Text {
+                    width: 12px;
+                    text: row.tag == 1 ? "+" : row.tag == 2 ? "−" : " ";
+                    color: row.tag == 1 ? Theme.ok : row.tag == 2 ? Theme.danger : Theme.text-dim;
+                    font-family: Theme.mono-font;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: row.text;
+                    color: Theme.text;
+                    font-family: Theme.mono-font;
+                    font-size: Theme.font-body;
+                    vertical-alignment: center;
+                    overflow: clip;
+                }
+            }
+        }
+    }
+}
+
+export component AgentSyncPage {
+    VerticalLayout {
+        padding: Theme.space-5;
+        spacing: Theme.space-3;
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            PageHeading {
+                horizontal-stretch: 1;
+                title: "AgentSync";
+                description: "Keep Claude Code, Codex and Antigravity on the same instructions. Nothing is written until you review the changes.";
+            }
+            VerticalLayout {
+                alignment: start;
+                Segmented {
+                    options: ["User level", "Project"];
+                    selected <=> AgentSync.scope;
+                    changed(i) => { AgentSync.scope-changed(i); }
+                }
+            }
+        }
+
+        if AgentSync.error-text != "": Banner {
+            tone: 3;
+            title: AgentSync.error-text;
+            close => { AgentSync.dismiss-error(); }
+        }
+
+        if AgentSync.scope == 1: PathField {
+            label: "Project folder";
+            path: AgentSync.project-folder;
+            show-open: false;
+            browse => { AgentSync.browse-project(); }
+        }
+
+        // Presets
+        HorizontalLayout {
+            spacing: Theme.space-2;
+            Text { text: "Preset"; color: Theme.text-dim; font-family: Theme.ui-font; vertical-alignment: center; }
+            ComboBox {
+                width: 230px;
+                model: AgentSync.preset-names;
+                current-index <=> AgentSync.preset-index;
+            }
+            Button { text: "Load into editor"; clicked => { AgentSync.load-preset(); } }
+            Button { text: "Delete"; kind: 2; enabled: !AgentSync.preset-builtin; clicked => { AgentSync.delete-preset(); } }
+            Rectangle { width: Theme.space-3; }
+            LineEdit {
+                width: 200px;
+                placeholder-text: "New preset name";
+                text <=> AgentSync.new-preset-name;
+                accessible-label: "New preset name";
+            }
+            Button { text: "Save as preset"; enabled: AgentSync.new-preset-name != ""; clicked => { AgentSync.save-preset(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "Import…"; kind: 2; clicked => { AgentSync.import-presets(); } }
+            Button { text: "Export…"; kind: 2; clicked => { AgentSync.export-presets(); } }
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            Segmented {
+                options: ["Global", "Claude Code", "Codex", "Antigravity"];
+                selected <=> AgentSync.tab;
+                changed(i) => { AgentSync.tab-changed(i); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "Refresh from disk"; kind: 2; clicked => { AgentSync.refresh(); } }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: Theme.space-4;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 100px;
+                spacing: 6px;
+                SectionLabel { text: AgentSync.tab == 0 ? "GLOBAL INSTRUCTIONS (ALL AGENTS)" : "THIS AGENT"; }
+                if AgentSync.tab > 0: HorizontalLayout {
+                    Segmented {
+                        options: ["Use global", "Global + addition", "Replace global"];
+                        selected <=> AgentSync.agent-mode;
+                        changed(i) => { AgentSync.mode-changed(i); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                TextEdit {
+                    vertical-stretch: 1;
+                    enabled: AgentSync.tab == 0 || AgentSync.agent-mode != 0;
+                    text <=> AgentSync.editor-text;
+                    font-family: Theme.mono-font;
+                    font-size: Theme.font-body;
+                    wrap: word-wrap;
+                    placeholder-text: AgentSync.tab == 0 ? "Instructions every agent should follow." : AgentSync.agent-mode == 0 ? "This agent uses the global text." : "Text for this agent only.";
+                    accessible-label: "Instructions";
+                    edited(t) => { AgentSync.editor-edited(t); }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 100px;
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    SectionLabel { text: AgentSync.preview-title; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Segmented {
+                        options: ["Will be written", "On disk now"];
+                        selected <=> AgentSync.preview-which;
+                        changed(i) => { AgentSync.preview-changed(i); }
+                    }
+                }
+                Text { text: AgentSync.preview-path; color: Theme.text-dim; font-family: Theme.mono-font; font-size: Theme.font-small; overflow: elide; }
+                TextEdit {
+                    vertical-stretch: 1;
+                    read-only: true;
+                    text: AgentSync.preview-text;
+                    font-family: Theme.mono-font;
+                    font-size: Theme.font-body;
+                    wrap: word-wrap;
+                    accessible-label: "Preview";
+                }
+            }
+        }
+
+        if AgentSync.shadow-warning != "": Text {
+            text: AgentSync.shadow-warning;
+            color: Theme.warn;
+            font-family: Theme.ui-font;
+            font-size: Theme.font-small;
+            wrap: word-wrap;
+        }
+
+        // Status and apply bar
+        Card {
+            HorizontalLayout {
+                padding: Theme.space-3;
+                spacing: Theme.space-3;
+                for s in AgentSync.statuses: HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: s.name; color: Theme.text; font-family: Theme.ui-font; vertical-alignment: center; }
+                    Chip { text: s.state; tone: s.tone; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: "Apply to:"; color: Theme.text-dim; font-family: Theme.ui-font; vertical-alignment: center; }
+                CheckBox { text: "Claude"; checked <=> AgentSync.apply-claude; }
+                CheckBox { text: "Codex"; checked <=> AgentSync.apply-codex; }
+                CheckBox { text: "Antigravity"; checked <=> AgentSync.apply-antigravity; }
+                Button {
+                    text: "Review changes";
+                    kind: 0;
+                    enabled: AgentSync.apply-claude || AgentSync.apply-codex || AgentSync.apply-antigravity;
+                    clicked => { AgentSync.review(); }
+                }
+            }
+        }
+        if AgentSync.notice != "": Text { text: AgentSync.notice; color: Theme.ok; font-family: Theme.ui-font; font-size: Theme.font-small; }
+    }
+
+    // Review panel, drawn over the page.
+    if AgentSync.review-visible: Rectangle {
+        background: Theme.bg.with-alpha(0.85);
+        TouchArea { }
+        Card {
+            x: 40px;
+            y: 30px;
+            width: parent.width - 80px;
+            height: parent.height - 60px;
+            drop-shadow-blur: 16px;
+            drop-shadow-color: #00000080;
+            VerticalLayout {
+                padding: Theme.space-5;
+                spacing: Theme.space-3;
+                Text { text: "Review changes"; font-size: Theme.font-large; font-weight: 600; color: Theme.text; font-family: Theme.ui-font; }
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    for item[i] in AgentSync.review-items: Rectangle {
+                        border-radius: Theme.radius-control;
+                        background: i == AgentSync.review-tab ? Theme.surface-2 : transparent;
+                        border-width: 1px;
+                        border-color: i == AgentSync.review-tab ? Theme.accent : Theme.border;
+                        accessible-role: AccessibleRole.tab;
+                        accessible-label: item.name + ", " + item.state;
+                        accessible-item-selected: i == AgentSync.review-tab;
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { AgentSync.review-tab = i; AgentSync.review-tab-changed(i); }
+                        }
+                        HorizontalLayout {
+                            padding: 8px;
+                            spacing: 6px;
+                            Text { text: item.name; color: Theme.text; font-family: Theme.ui-font; vertical-alignment: center; }
+                            Chip { text: item.state; tone: item.tone; }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Text { text: AgentSync.review-path; color: Theme.text-dim; font-family: Theme.mono-font; font-size: Theme.font-small; overflow: elide; }
+                Text { text: AgentSync.review-summary; color: Theme.text; font-family: Theme.ui-font; font-size: Theme.font-body; wrap: word-wrap; }
+                DiffView { vertical-stretch: 1; rows: AgentSync.review-diff; }
+                if AgentSync.needs-confirm: CheckBox {
+                    text: "Replace the edits that were made outside the app in the files marked \"edited outside the app\"";
+                    checked <=> AgentSync.confirm-drift;
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: "Cancel"; clicked => { AgentSync.close-review(); } }
+                    Button {
+                        text: AgentSync.apply-count == 1 ? "Apply 1 file" : "Apply " + AgentSync.apply-count + " files";
+                        kind: 0;
+                        enabled: AgentSync.apply-count > 0 && (!AgentSync.needs-confirm || AgentSync.confirm-drift);
+                        clicked => { AgentSync.apply(); }
+                    }
+                }
+            }
+        }
+    }
+}

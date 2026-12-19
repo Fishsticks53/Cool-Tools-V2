@@ -13,6 +13,7 @@ cooltools-core = { path = "../core" }
 cooltools-platform = { path = "../platform" }
 cooltools-jsonlab = { path = "../jsonlab" }
 cooltools-codepack = { path = "../codepack" }
+cooltools-agentsync = { path = "../agentsync" }
 slint.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -37,7 +37,7 @@ pub const TOOLS: [Tool; 7] = [
         verb: "Keep agent instructions in sync",
         glyph: "⇄",
         group: Group::Order,
-        ready: false,
+        ready: true,
         stage: "stage 3",
     },
     Tool {
@@ -107,6 +107,6 @@ mod tests {
     #[test]
     fn only_built_tools_are_marked_ready() {
         let ready: Vec<&str> = TOOLS.iter().filter(|t| t.ready).map(|t| t.name).collect();
-        assert_eq!(ready, ["CodePack", "JSONLab"]);
+        assert_eq!(ready, ["CodePack", "AgentSync", "JSONLab"]);
     }
 }

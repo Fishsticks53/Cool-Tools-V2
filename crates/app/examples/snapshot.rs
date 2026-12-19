@@ -115,6 +115,31 @@ fn main() {
     let here = std::env::current_dir().unwrap();
     cooltools::codepack_vm::inspect_for_snapshot(&ui, &here);
     save(&window, &dir.join("codepack.ppm"));
+    let proj = std::env::temp_dir().join("cooltools-agentsync-demo");
+    let _ = std::fs::create_dir_all(&proj);
+    std::fs::write(
+        proj.join("AGENTS.md"),
+        "# Team rules\n\nUse 4-space indents.\n",
+    )
+    .unwrap();
+    ui.global::<Nav>().invoke_navigate(2);
+    cooltools::agentsync_vm::set_project_for_snapshot(&ui, &proj);
+    ui.global::<cooltools::AgentSync>().set_editor_text(
+        "- Make small, focused changes.\n- Run the tests before saying you're done.".into(),
+    );
+    ui.global::<cooltools::AgentSync>().invoke_editor_edited(
+        "- Make small, focused changes.\n- Run the tests before saying you're done.".into(),
+    );
+    save(&window, &dir.join("agentsync.ppm"));
+    ui.global::<cooltools::AgentSync>().set_tab(2);
+    ui.global::<cooltools::AgentSync>().invoke_tab_changed(2);
+    ui.global::<cooltools::AgentSync>()
+        .invoke_preview_changed(1);
+    cooltools::agentsync_vm::review_for_snapshot(&ui);
+    ui.global::<cooltools::AgentSync>().set_review_tab(1);
+    ui.global::<cooltools::AgentSync>()
+        .invoke_review_tab_changed(1);
+    save(&window, &dir.join("agentsync-review.ppm"));
     ui.global::<Nav>().invoke_navigate(5);
     save(&window, &dir.join("placeholder.ppm"));
 }
