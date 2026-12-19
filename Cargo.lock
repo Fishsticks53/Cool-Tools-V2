@@ -873,6 +873,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cooltools-syncpilot"
+version = "0.1.0"
+dependencies = [
+ "cooltools-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

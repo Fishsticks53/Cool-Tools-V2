@@ -15,6 +15,8 @@ pub enum ErrorCode {
     PathEscape,
     Unsupported,
     Cancelled,
+    /// Another operation on the same item is running.
+    Busy,
     Internal,
 }
 
@@ -30,6 +32,7 @@ impl ErrorCode {
             ErrorCode::PathEscape => "path_escape",
             ErrorCode::Unsupported => "unsupported",
             ErrorCode::Cancelled => "cancelled",
+            ErrorCode::Busy => "busy",
             ErrorCode::Internal => "internal_error",
         }
     }
