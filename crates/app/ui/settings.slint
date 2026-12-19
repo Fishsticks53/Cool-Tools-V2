@@ -1,0 +1,90 @@
+// Settings (UI design §6.8) with the About section required by the Slint
+// Royalty-free 2.0 license (FR-X-007).
+
+import { AboutSlint, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Card, PageHeading, PathField, Segmented, SectionLabel, Button } from "widgets.slint";
+
+export global Settings {
+    in-out property <int> theme-mode;
+    in property <string> outputs-dir;
+    in property <string> data-dir;
+    in property <string> version;
+    in property <string> notice;
+    callback theme-changed(int);
+    callback browse-outputs();
+    callback open-outputs();
+    callback open-data();
+}
+
+export component SettingsPage {
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-6;
+            spacing: Theme.space-4;
+            alignment: start;
+
+            PageHeading { title: "Settings"; description: "How Cool Tools looks and where it keeps files."; }
+
+            Card {
+                VerticalLayout {
+                    padding: Theme.space-4;
+                    spacing: Theme.space-3;
+                    SectionLabel { text: "APPEARANCE"; }
+                    HorizontalLayout {
+                        Segmented {
+                            options: ["Follow Windows", "Dark", "Light"];
+                            selected <=> Settings.theme-mode;
+                            changed(i) => { Settings.theme-changed(i); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Text {
+                        text: "\"Follow Windows\" uses the Windows setting from when Cool Tools started.";
+                        color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; wrap: word-wrap;
+                    }
+                }
+            }
+
+            Card {
+                VerticalLayout {
+                    padding: Theme.space-4;
+                    spacing: Theme.space-3;
+                    SectionLabel { text: "FILES"; }
+                    PathField {
+                        label: "Outputs folder (where tools save results)";
+                        path: Settings.outputs-dir;
+                        browse => { Settings.browse-outputs(); }
+                        open => { Settings.open-outputs(); }
+                    }
+                    PathField {
+                        label: "Data folder (settings and logs)";
+                        path: Settings.data-dir;
+                        browse-text: "Open";
+                        show-open: false;
+                        browse => { Settings.open-data(); }
+                    }
+                    if Settings.notice != "": Text { text: Settings.notice; color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; wrap: word-wrap; }
+                }
+            }
+
+            Card {
+                VerticalLayout {
+                    padding: Theme.space-4;
+                    spacing: Theme.space-3;
+                    SectionLabel { text: "ABOUT"; }
+                    Text { text: "Cool Tools " + Settings.version; color: Theme.text; font-size: Theme.font-medium; font-weight: 600; font-family: Theme.ui-font; }
+                    Text {
+                        text: "A local-first shelf of developer utilities for Windows. No accounts, no telemetry and no network use unless you start it.";
+                        color: Theme.text; font-size: Theme.font-body; font-family: Theme.ui-font; wrap: word-wrap;
+                    }
+                    Text {
+                        text: "Built with Slint (Royalty-free license 2.0) and these open-source Rust crates: serde, serde_json, thiserror, windows, yaml-rust2 and toml. Each license is listed in THIRD-PARTY.md in the project repository.";
+                        color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; wrap: word-wrap;
+                    }
+                    AboutSlint { height: 180px; }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,26 @@
+[package]
+name = "cooltools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+build = "build.rs"
+description = "Cool Tools: a local-first developer utility shelf for Windows"
+
+[dependencies]
+cooltools-core = { path = "../core" }
+cooltools-platform = { path = "../platform" }
+cooltools-jsonlab = { path = "../jsonlab" }
+slint.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

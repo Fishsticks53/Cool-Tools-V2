@@ -1,0 +1,115 @@
+//! Headless screenshots of the UI with Slint's software renderer, for
+//! checking layout on machines without a display (CI, Linux containers).
+//!
+//! `cargo run -p cooltools --example snapshot -- <out-dir>` writes PPM files.
+
+use cooltools::jsonlab_vm::load_for_snapshot;
+use cooltools::{AppWindow, JsonLab, Nav, Theme};
+use cooltools_jsonlab::actions::Action;
+use slint::ComponentHandle;
+use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType, Rgb565Pixel};
+use slint::platform::{Platform, WindowAdapter};
+use std::rc::Rc;
+
+const W: u32 = 1280;
+const H: u32 = 800;
+
+struct Headless(Rc<MinimalSoftwareWindow>);
+
+impl Platform for Headless {
+    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+        Ok(self.0.clone())
+    }
+}
+
+fn save(window: &MinimalSoftwareWindow, path: &std::path::Path) {
+    let mut buf = vec![Rgb565Pixel::default(); (W * H) as usize];
+    // Two passes: property changes made since the last frame are only
+    // picked up by the renderer's dirty tracking on the following frame.
+    for _ in 0..2 {
+        slint::platform::update_timers_and_animations();
+        window.request_redraw();
+        window.draw_if_needed(|r| {
+            r.render(&mut buf, W as usize);
+        });
+    }
+    let mut out = format!("P6\n{W} {H}\n255\n").into_bytes();
+    for p in &buf {
+        let v = p.0;
+        let r = ((v >> 11) & 0x1f) as u8;
+        let g = ((v >> 5) & 0x3f) as u8;
+        let b = (v & 0x1f) as u8;
+        out.extend_from_slice(&[
+            (r << 3) | (r >> 2),
+            (g << 2) | (g >> 4),
+            (b << 3) | (b >> 2),
+        ]);
+    }
+    std::fs::write(path, out).expect("write snapshot");
+    println!("wrote {}", path.display());
+}
+
+fn main() {
+    let dir = std::path::PathBuf::from(
+        std::env::args()
+            .nth(1)
+            .unwrap_or_else(|| "snapshots".into()),
+    );
+    std::fs::create_dir_all(&dir).unwrap();
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    window.set_size(slint::PhysicalSize::new(W, H));
+    slint::platform::set_platform(Box::new(Headless(window.clone()))).unwrap();
+
+    let ui = AppWindow::new().unwrap();
+    ui.show().unwrap();
+    // Run the normal start-up wiring without entering the event loop.
+    cooltools::setup(&ui);
+
+    let sample = r#"{"name":"Cool Tools","version":2,"tags":["offline","local-first"],"server":{"host":"127.0.0.1","port":8765,"debug":null},"items":[{"id":1,"price":8.95},{"id":2,"price":12.99}]}"#;
+
+    for (mode, suffix) in [(1, "dark"), (2, "light")] {
+        ui.global::<Theme>().set_mode(mode);
+        ui.invoke_apply_theme();
+        ui.global::<Nav>().invoke_navigate(0);
+        slint::platform::update_timers_and_animations();
+        save(&window, &dir.join(format!("home-{suffix}.ppm")));
+
+        ui.global::<Nav>().invoke_navigate(3);
+        load_for_snapshot(&ui, sample, Some(Action::Format));
+        slint::platform::update_timers_and_animations();
+        save(&window, &dir.join(format!("jsonlab-{suffix}.ppm")));
+    }
+
+    // Large document: viewer path.
+    let mut big = String::from("[\n");
+    for i in 0..20_000 {
+        big.push_str(&format!("  {{\"id\": {i}, \"name\": \"item {i}\"}},\n"));
+    }
+    big.push_str("  {}\n]");
+    ui.global::<Theme>().set_mode(1);
+    ui.invoke_apply_theme();
+    load_for_snapshot(&ui, &big, Some(Action::Minify));
+    save(&window, &dir.join("jsonlab-large.ppm"));
+
+    // Error banner.
+    load_for_snapshot(
+        &ui,
+        "{\n  \"title\": \"Cool Tools\",,\n}",
+        Some(Action::Format),
+    );
+    save(&window, &dir.join("jsonlab-error.ppm"));
+
+    // Query and diff modes.
+    load_for_snapshot(&ui, sample, None);
+    let jl = ui.global::<JsonLab>();
+    jl.set_mode(1);
+    jl.set_query_text("$..price".into());
+    save(&window, &dir.join("jsonlab-query.ppm"));
+    jl.set_mode(2);
+    save(&window, &dir.join("jsonlab-diff.ppm"));
+
+    ui.global::<Nav>().invoke_navigate(8);
+    save(&window, &dir.join("settings.ppm"));
+    ui.global::<Nav>().invoke_navigate(1);
+    save(&window, &dir.join("placeholder.ppm"));
+}

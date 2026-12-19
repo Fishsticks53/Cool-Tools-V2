@@ -1,0 +1,47 @@
+// Design tokens from docs/design/UI-DESIGN-v5-native.md §2.
+// Business logic never lives in .slint files.
+
+export global Theme {
+    // 0 = follow Windows, 1 = dark, 2 = light. Set from Rust.
+    in-out property <int> mode: 0;
+    // Snapshot of the Windows setting taken at start-up.
+    in-out property <bool> system-dark: true;
+    out property <bool> dark: mode == 0 ? system-dark : mode == 1;
+
+    out property <color> bg: dark ? #070A1C : #F6F7FB;
+    out property <color> surface: dark ? #0E1330 : #FFFFFF;
+    out property <color> surface-2: dark ? #161D42 : #EEF0F8;
+    out property <color> border: dark ? #2C345C : #D5D9EA;
+    out property <color> text: dark ? #F3F5FF : #10142B;
+    out property <color> text-dim: dark ? #A8B0CC : #4B5275;
+    out property <color> accent: dark ? #F2B85E : #9A5F0E;
+    out property <color> accent-hover: dark ? #FFCB78 : #80500B;
+    out property <color> on-accent: dark ? #070A1C : #FFFFFF;
+    out property <color> ok: dark ? #5FD3A8 : #13795B;
+    out property <color> warn: dark ? #F2B85E : #9A6700;
+    out property <color> danger: dark ? #FF7B8A : #C62839;
+    out property <color> info: dark ? #7FA8FF : #2F5FD0;
+    // Tinted backgrounds for banners (not used for text).
+    out property <color> danger-bg: dark ? #3A1624 : #FBE7EA;
+    out property <color> ok-bg: dark ? #12332A : #E3F4EE;
+    out property <color> info-bg: dark ? #17244A : #E6EDFB;
+    out property <color> mark-bg: dark ? #4A3516 : #FCEBCB;
+
+    in-out property <string> ui-font: "Segoe UI";
+    in-out property <string> mono-font: "Consolas";
+
+    out property <length> font-small: 12px;
+    out property <length> font-body: 13px;
+    out property <length> font-medium: 15px;
+    out property <length> font-large: 18px;
+    out property <length> font-title: 24px;
+
+    out property <length> radius-control: 6px;
+    out property <length> radius-card: 10px;
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 24px;
+    out property <length> space-6: 32px;
+}

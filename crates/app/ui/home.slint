@@ -1,0 +1,117 @@
+// Home launchpad (UI design §4): static, no animation.
+
+import { Theme } from "theme.slint";
+import { Card, Chip, SectionLabel } from "widgets.slint";
+
+export struct ToolTile {
+    page: int,
+    name: string,
+    verb: string,
+    glyph: string,
+    status: string,
+    tone: int,
+    ready: bool,
+}
+
+export global Home {
+    in property <string> greeting: "Hello";
+    in property <string> date-text;
+    in property <[ToolTile]> start-tiles;
+    in property <[ToolTile]> order-tiles;
+    callback open-page(int);
+}
+
+component Tile {
+    in property <ToolTile> tile;
+    callback activate();
+    min-width: 180px;
+    min-height: 112px;
+    accessible-role: AccessibleRole.button;
+    accessible-label: tile.name + ", " + tile.verb + ", " + tile.status;
+    accessible-action-default => { activate(); }
+    forward-focus: fs;
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == "\n" || event.text == " ") {
+                root.activate();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            fs.focus();
+            root.activate();
+        }
+    }
+    Card {
+        background: ta.has-hover ? Theme.surface-2 : Theme.surface;
+        border-color: fs.has-focus ? Theme.accent : Theme.border;
+        border-width: fs.has-focus ? 2px : 1px;
+        VerticalLayout {
+            padding: Theme.space-4;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                Text { text: root.tile.glyph; color: Theme.accent; font-size: Theme.font-large; font-family: Theme.mono-font; vertical-alignment: center; }
+                Text { text: root.tile.name; color: Theme.text; font-size: Theme.font-medium; font-weight: 600; font-family: Theme.ui-font; vertical-alignment: center; }
+            }
+            Text { text: root.tile.verb; color: Theme.text; font-size: Theme.font-body; font-family: Theme.ui-font; wrap: word-wrap; }
+            Rectangle { vertical-stretch: 1; }
+            HorizontalLayout {
+                Chip { text: root.tile.status; tone: root.tile.tone; }
+                Rectangle { horizontal-stretch: 1; }
+            }
+        }
+    }
+}
+
+export component HomePage {
+    VerticalLayout {
+        padding: Theme.space-6;
+        spacing: Theme.space-5;
+        alignment: start;
+
+        HorizontalLayout {
+            Text { text: Home.greeting; font-size: Theme.font-title; font-weight: 600; color: Theme.text; font-family: Theme.ui-font; }
+            Rectangle { horizontal-stretch: 1; }
+            Text { text: Home.date-text; color: Theme.text-dim; font-size: Theme.font-body; font-family: Theme.ui-font; vertical-alignment: center; }
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-3;
+            SectionLabel { text: "START SOMETHING"; }
+            HorizontalLayout {
+                spacing: Theme.space-3;
+                alignment: start;
+                for t in Home.start-tiles: Tile {
+                    tile: t;
+                    activate => { Home.open-page(t.page); }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: Theme.space-3;
+            SectionLabel { text: "KEEP THINGS IN ORDER"; }
+            HorizontalLayout {
+                spacing: Theme.space-3;
+                alignment: start;
+                for t in Home.order-tiles: Tile {
+                    tile: t;
+                    activate => { Home.open-page(t.page); }
+                }
+            }
+        }
+
+        Text {
+            text: "Nothing leaves this computer: no accounts, no telemetry, no cloud.";
+            color: Theme.text-dim;
+            font-size: Theme.font-small;
+            font-family: Theme.ui-font;
+        }
+    }
+}

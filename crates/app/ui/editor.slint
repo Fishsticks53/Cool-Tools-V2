@@ -1,0 +1,151 @@
+// The hybrid editor (owner decision, option A): documents up to the edit
+// limit (about 32 KB) open in the editable text box; bigger ones open in a
+// virtualised viewer that only builds the rows on screen. All actions run
+// in Rust on the data, so they work at any size.
+
+import { TextEdit, ListView, LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button } from "widgets.slint";
+
+// One display row. Long lines are split into several rows; only the first
+// shows the line number.
+export struct ViewLine {
+    num: string,
+    text: string,
+    marked: bool,
+}
+
+export component CodeViewer inherits Rectangle {
+    in property <[ViewLine]> lines;
+    in property <string> label: "Document";
+    // Set to a row index to scroll it into view (changes trigger a scroll).
+    in property <int> scroll-request: -1;
+    in property <int> gutter-chars: 6;
+    // Longest row, in characters, so the list can scroll sideways.
+    in property <int> max-chars: 120;
+    property <length> row-height: 20px;
+    property <length> char-width: 7.5px;
+
+    background: Theme.surface;
+    border-radius: Theme.radius-control;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+    accessible-role: AccessibleRole.list;
+    accessible-label: label;
+
+    changed scroll-request => {
+        if (scroll-request >= 0) {
+            list.ensure-row-visible(scroll-request, ScrollBehavior.instant);
+        }
+    }
+
+    list := ListView {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        content-width: max(self.visible-width, (root.gutter-chars + root.max-chars + 4) * root.char-width + 16px);
+        for line[i] in root.lines: Rectangle {
+            height: root.row-height;
+            background: line.marked ? Theme.mark-bg : transparent;
+            HorizontalLayout {
+                padding-left: 6px;
+                spacing: 10px;
+                Text {
+                    width: root.gutter-chars * root.char-width;
+                    text: line.num;
+                    color: Theme.text-dim;
+                    font-family: Theme.mono-font;
+                    font-size: Theme.font-body;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: line.text;
+                    color: Theme.text;
+                    font-family: Theme.mono-font;
+                    font-size: Theme.font-body;
+                    vertical-alignment: center;
+                    overflow: clip;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+}
+
+export component HybridEditor {
+    // true: editable text box; false: read-only virtualised viewer.
+    in property <bool> editable: true;
+    in property <bool> read-only: false;
+    in-out property <string> text;
+    in property <[ViewLine]> lines;
+    in property <string> label: "Editor";
+    // Selection requests from Rust: bump `select-request` to apply.
+    in property <int> select-anchor;
+    in property <int> select-focus;
+    in property <int> select-request;
+    in property <string> placeholder: "Paste or type JSON here, or open a file.";
+    in property <int> scroll-request: -1;
+    in property <string> large-note;
+    in property <int> max-chars: 120;
+    in property <int> gutter-chars: 6;
+    callback edited(string);
+
+    // Selects a range in the text box (byte offsets), used by "Show error".
+    public function select-range(anchor: int, focus: int) {
+        te.focus();
+        te.set-selection-offsets(anchor, focus);
+    }
+
+    changed select-request => {
+        if (root.editable) {
+            root.select-range(root.select-anchor, root.select-focus);
+        }
+    }
+
+    VerticalLayout {
+        spacing: 6px;
+        if !root.editable && root.large-note != "": Rectangle {
+            background: Theme.info-bg;
+            border-radius: Theme.radius-control;
+            HorizontalLayout {
+                padding: 6px;
+                padding-left: 10px;
+                Text {
+                    text: root.large-note;
+                    color: Theme.text;
+                    font-family: Theme.ui-font;
+                    font-size: Theme.font-small;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            te := TextEdit {
+                width: 100%;
+                height: 100%;
+                visible: root.editable;
+                text <=> root.text;
+                read-only: root.read-only;
+                wrap: no-wrap;
+                font-family: Theme.mono-font;
+                font-size: Theme.font-body;
+                placeholder-text: root.placeholder;
+                accessible-label: root.label;
+                edited(t) => { root.edited(t); }
+            }
+            if !root.editable: CodeViewer {
+                width: 100%;
+                height: 100%;
+                lines: root.lines;
+                label: root.label;
+                scroll-request: root.scroll-request;
+                max-chars: root.max-chars;
+                gutter-chars: root.gutter-chars;
+            }
+        }
+    }
+}

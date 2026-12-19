@@ -1,0 +1,330 @@
+// JSONLab workbench (UI design §6.4).
+
+import { StandardTableView, LineEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, Chip, PageHeading, Banner, Segmented, MenuButton, SectionLabel } from "widgets.slint";
+import { HybridEditor, ViewLine } from "editor.slint";
+
+export global JsonLab {
+    // Input pane
+    in-out property <string> input-text;
+    in property <bool> input-editable: true;
+    in property <[ViewLine]> input-lines;
+    in property <string> input-note;
+    in property <int> input-scroll: -1;
+    in property <int> input-max-chars: 120;
+    in property <int> input-gutter: 6;
+    in property <string> input-info: "Empty";
+    in property <int> input-tone: 0;
+    in property <string> input-state: "Empty";
+    in property <int> select-anchor;
+    in property <int> select-focus;
+    in property <int> select-request;
+
+    // Output pane
+    in property <bool> has-output;
+    in property <string> output-title: "Output";
+    in-out property <string> output-text;
+    in property <bool> output-editable: true;
+    in property <[ViewLine]> output-lines;
+    in property <int> output-max-chars: 120;
+    in property <int> output-gutter: 6;
+    in property <string> output-info;
+
+    // Error banner
+    in property <bool> error-visible;
+    in property <string> error-title;
+    in property <string> error-body;
+    in property <string> error-code-line;
+    in property <string> error-caret-line;
+    in property <bool> error-can-locate;
+
+    // Short confirmation such as "Copied".
+    in property <string> notice;
+
+    // 0 transform, 1 query, 2 diff
+    in-out property <int> mode: 0;
+
+    in-out property <string> query-text: "$";
+    in property <[[StandardListViewItem]]> query-rows;
+    in property <string> query-summary;
+
+    in-out property <string> right-text;
+    in property <bool> right-editable: true;
+    in property <[ViewLine]> right-lines;
+    in property <string> right-note;
+    in property <int> right-max-chars: 120;
+    in property <int> right-gutter: 6;
+    in property <string> right-info: "Empty";
+    in property <[[StandardListViewItem]]> diff-rows;
+    in property <string> diff-summary;
+
+    in property <bool> busy;
+    in property <string> busy-text: "Working…";
+
+    in-out property <string> find-text;
+
+    callback input-edited(string);
+    callback right-edited(string);
+    callback run-action(int);
+    callback run-query();
+    callback query-edited();
+    callback run-diff();
+    callback open-input();
+    callback open-right();
+    callback clear-input();
+    callback save-output();
+    callback copy-output();
+    callback output-to-input();
+    callback locate-error();
+    callback dismiss-error();
+    callback find-next();
+    callback sort-table(int, int, bool);
+}
+
+component PaneHeader {
+    in property <string> title;
+    in property <string> info;
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        SectionLabel { text: root.title; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: root.info; color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; vertical-alignment: center; }
+    }
+}
+
+export component JsonLabPage {
+    VerticalLayout {
+        padding: Theme.space-5;
+        spacing: Theme.space-3;
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            PageHeading {
+                horizontal-stretch: 1;
+                title: "JSONLab";
+                description: "Format, query, convert and compare JSON. Everything stays on this computer.";
+            }
+            VerticalLayout {
+                alignment: start;
+                Chip { text: "Offline"; tone: 1; }
+            }
+        }
+
+        // Toolbar
+        HorizontalLayout {
+            spacing: Theme.space-2;
+            Segmented {
+                options: ["Transform", "Query", "Diff"];
+                selected <=> JsonLab.mode;
+            }
+            Rectangle { width: Theme.space-3; }
+            Button { text: "Open…"; clicked => { JsonLab.open-input(); } }
+            Button { text: "Clear"; kind: 2; enabled: JsonLab.input-text != "" || !JsonLab.input-editable; clicked => { JsonLab.clear-input(); } }
+            Rectangle { horizontal-stretch: 1; }
+            if JsonLab.mode == 0: HorizontalLayout {
+                spacing: Theme.space-2;
+                Button { text: "Format"; kind: 0; enabled: !JsonLab.busy; clicked => { JsonLab.run-action(0); } }
+                Button { text: "Minify"; enabled: !JsonLab.busy; clicked => { JsonLab.run-action(1); } }
+                Button { text: "Sort keys"; enabled: !JsonLab.busy; clicked => { JsonLab.run-action(2); } }
+                Button { text: "Strip nulls"; enabled: !JsonLab.busy; clicked => { JsonLab.run-action(3); } }
+                MenuButton {
+                    text: "Convert";
+                    enabled: !JsonLab.busy;
+                    items: ["Flatten to JSON Pointers", "Unflatten from JSON Pointers", "JSON → YAML", "YAML → JSON", "JSON → TOML", "TOML → JSON"];
+                    selected(i) => { JsonLab.run-action(i + 4); }
+                }
+                MenuButton {
+                    text: "Generate";
+                    enabled: !JsonLab.busy;
+                    items: ["TypeScript types", "Pydantic models"];
+                    selected(i) => { JsonLab.run-action(i + 10); }
+                }
+            }
+            if JsonLab.mode == 2: Button {
+                text: "Compare";
+                kind: 0;
+                enabled: !JsonLab.busy;
+                clicked => { JsonLab.run-diff(); }
+            }
+        }
+
+        if JsonLab.error-visible: Banner {
+            tone: 3;
+            title: JsonLab.error-title;
+            body: JsonLab.error-body;
+            code-line: JsonLab.error-code-line;
+            caret-line: JsonLab.error-caret-line;
+            action-text: JsonLab.error-can-locate ? "Show in editor" : "";
+            action => { JsonLab.locate-error(); }
+            close => { JsonLab.dismiss-error(); }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: Theme.space-4;
+
+            // Left: input
+            VerticalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 100px;
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    SectionLabel { text: JsonLab.mode == 2 ? "LEFT (BEFORE)" : "INPUT"; vertical-alignment: center; }
+                    Chip { text: JsonLab.input-state; tone: JsonLab.input-tone; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: JsonLab.input-info; color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; vertical-alignment: center; }
+                }
+                HybridEditor {
+                    vertical-stretch: 1;
+                    editable: JsonLab.input-editable;
+                    text <=> JsonLab.input-text;
+                    lines: JsonLab.input-lines;
+                    large-note: JsonLab.input-note;
+                    scroll-request: JsonLab.input-scroll;
+                    max-chars: JsonLab.input-max-chars;
+                    gutter-chars: JsonLab.input-gutter;
+                    select-anchor: JsonLab.select-anchor;
+                    select-focus: JsonLab.select-focus;
+                    select-request: JsonLab.select-request;
+                    label: "JSON input";
+                    edited(t) => { JsonLab.input-edited(t); }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    LineEdit {
+                        horizontal-stretch: 1;
+                        placeholder-text: "Find in input";
+                        text <=> JsonLab.find-text;
+                        accessible-label: "Find in input";
+                        accepted => { JsonLab.find-next(); }
+                    }
+                    Button { text: "Find next"; enabled: JsonLab.find-text != ""; clicked => { JsonLab.find-next(); } }
+                }
+            }
+
+            // Right: depends on mode
+            if JsonLab.mode == 0: VerticalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 100px;
+                spacing: 6px;
+                PaneHeader { title: JsonLab.output-title; info: JsonLab.output-info; }
+                if !JsonLab.has-output: Rectangle {
+                    vertical-stretch: 1;
+                    background: Theme.surface;
+                    border-radius: Theme.radius-control;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    Text {
+                        text: JsonLab.busy ? JsonLab.busy-text : "Choose an action above. The result appears here.";
+                        color: Theme.text-dim;
+                        font-family: Theme.ui-font;
+                        font-size: Theme.font-body;
+                    }
+                }
+                if JsonLab.has-output: HybridEditor {
+                    vertical-stretch: 1;
+                    editable: JsonLab.output-editable;
+                    read-only: true;
+                    text <=> JsonLab.output-text;
+                    lines: JsonLab.output-lines;
+                    max-chars: JsonLab.output-max-chars;
+                    gutter-chars: JsonLab.output-gutter;
+                    label: "Output";
+                    placeholder: "";
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    Button { text: "Copy"; enabled: JsonLab.has-output; clicked => { JsonLab.copy-output(); } }
+                    Button { text: "Save…"; enabled: JsonLab.has-output; clicked => { JsonLab.save-output(); } }
+                    Button { text: "Use as input"; kind: 2; enabled: JsonLab.has-output; clicked => { JsonLab.output-to-input(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: JsonLab.notice; color: Theme.ok; font-family: Theme.ui-font; font-size: Theme.font-small; vertical-alignment: center; }
+                }
+            }
+
+            if JsonLab.mode == 1: VerticalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 100px;
+                spacing: 6px;
+                SectionLabel { text: "JSONPATH"; }
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    LineEdit {
+                        horizontal-stretch: 1;
+                        font-size: Theme.font-body;
+                        text <=> JsonLab.query-text;
+                        placeholder-text: "$.store.book[*].title";
+                        accessible-label: "JSONPath expression";
+                        accepted => { JsonLab.run-query(); }
+                        edited => { JsonLab.query-edited(); }
+                    }
+                    Button { text: "Run"; kind: 0; clicked => { JsonLab.run-query(); } }
+                }
+                Text {
+                    text: JsonLab.query-summary;
+                    color: Theme.text-dim;
+                    font-family: Theme.ui-font;
+                    font-size: Theme.font-small;
+                    wrap: word-wrap;
+                }
+                StandardTableView {
+                    vertical-stretch: 1;
+                    columns: [{ title: "Pointer", width: 260px }, { title: "Value" }];
+                    rows: JsonLab.query-rows;
+                    sort-ascending(c) => { JsonLab.sort-table(1, c, true); }
+                    sort-descending(c) => { JsonLab.sort-table(1, c, false); }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    Button { text: "Copy results as JSON"; enabled: JsonLab.has-output; clicked => { JsonLab.copy-output(); } }
+                    Button { text: "Save…"; enabled: JsonLab.has-output; clicked => { JsonLab.save-output(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: JsonLab.notice; color: Theme.ok; font-family: Theme.ui-font; font-size: Theme.font-small; vertical-alignment: center; }
+                }
+                Text {
+                    text: "Supported: $  .key  ['key']  *  [n]  [-1]  [start:end:step]  ..key. Filters are not evaluated.";
+                    color: Theme.text-dim;
+                    font-family: Theme.ui-font;
+                    font-size: Theme.font-small;
+                    wrap: word-wrap;
+                }
+            }
+
+            if JsonLab.mode == 2: VerticalLayout {
+                horizontal-stretch: 1;
+                preferred-width: 100px;
+                spacing: 6px;
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    SectionLabel { text: "RIGHT (AFTER)"; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: JsonLab.right-info; color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; vertical-alignment: center; }
+                    Button { text: "Open…"; kind: 2; clicked => { JsonLab.open-right(); } }
+                }
+                HybridEditor {
+                    vertical-stretch: 1;
+                    editable: JsonLab.right-editable;
+                    text <=> JsonLab.right-text;
+                    lines: JsonLab.right-lines;
+                    large-note: JsonLab.right-note;
+                    max-chars: JsonLab.right-max-chars;
+                    gutter-chars: JsonLab.right-gutter;
+                    label: "Right JSON";
+                    placeholder: "Paste the JSON to compare against.";
+                    edited(t) => { JsonLab.right-edited(t); }
+                }
+                SectionLabel { text: "DIFFERENCES"; }
+                Text { text: JsonLab.diff-summary; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; }
+                StandardTableView {
+                    vertical-stretch: 1;
+                    columns: [{ title: "Change", width: 110px }, { title: "Pointer", width: 200px }, { title: "Before" }, { title: "After" }];
+                    rows: JsonLab.diff-rows;
+                    sort-ascending(c) => { JsonLab.sort-table(2, c, true); }
+                    sort-descending(c) => { JsonLab.sort-table(2, c, false); }
+                }
+            }
+        }
+    }
+}

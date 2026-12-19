@@ -1,0 +1,15 @@
+# Third-party software
+
+Direct dependencies of Cool Tools and their licenses (read from each crate's
+`Cargo.toml`). Their own dependencies are listed by `cargo tree`.
+
+| Crate | Version | License | Used for |
+|---|---|---|---|
+| slint | 1.19.1 | GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0 (Cool Tools uses Royalty-free 2.0; the About screen shows `AboutSlint`) | UI |
+| serde | 1.0.230 | MIT OR Apache-2.0 | settings |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | settings files |
+| thiserror | 2.0.21 | MIT OR Apache-2.0 | error types |
+| windows | 0.101.0 | MIT OR Apache-2.0 | Windows dialogs, clipboard, clock |
+| yaml-rust2 | 0.13.2 | MIT OR Apache-2.0 | JSONLab YAML conversion |
+| toml | 1.2.3 | MIT OR Apache-2.0 | JSONLab TOML conversion |
+| tempfile | 3.27.0 | MIT OR Apache-2.0 | tests only |

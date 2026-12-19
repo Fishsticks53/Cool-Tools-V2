@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/platform", "crates/jsonlab", "crates/app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+license = "Proprietary"
+
+# Every dependency here was approved by the owner (see docs/decisions/DECISIONS.md).
+# Add nothing new without asking first.
+[workspace.dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+thiserror = "2.0.21"
+tempfile = "3.27.0"
+windows = "0.101.0"
+slint = "1.19.1"
+slint-build = "1.19.1"
+yaml-rust2 = "=0.13.2"
+toml = "=1.2.3"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[profile.release]
+overflow-checks = true
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
