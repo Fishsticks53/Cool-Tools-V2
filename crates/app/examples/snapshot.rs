@@ -140,6 +140,19 @@ fn main() {
     ui.global::<cooltools::AgentSync>()
         .invoke_review_tab_changed(1);
     save(&window, &dir.join("agentsync-review.ppm"));
+    ui.global::<Nav>().invoke_navigate(7);
+    save(&window, &dir.join("syncpilot-empty.ppm"));
+    cooltools::syncpilot_vm::discover_for_snapshot(&ui);
+    save(&window, &dir.join("syncpilot-discover.ppm"));
+    cooltools::syncpilot_vm::load_for_snapshot(&ui, None);
+    save(&window, &dir.join("syncpilot.ppm"));
+    cooltools::syncpilot_vm::load_for_snapshot(&ui, Some(4));
+    save(&window, &dir.join("syncpilot-detail.ppm"));
+    ui.global::<Theme>().set_mode(2);
+    ui.invoke_apply_theme();
+    save(&window, &dir.join("syncpilot-detail-light.ppm"));
+    ui.global::<Theme>().set_mode(1);
+    ui.invoke_apply_theme();
     ui.global::<Nav>().invoke_navigate(5);
     save(&window, &dir.join("placeholder.ppm"));
 }

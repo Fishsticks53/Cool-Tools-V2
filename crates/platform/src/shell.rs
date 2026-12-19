@@ -42,3 +42,37 @@ pub fn reveal_file(file: &Path) -> Result<()> {
         open_folder(file.parent().unwrap_or(Path::new(".")))
     }
 }
+
+/// Opens a terminal in `dir`: Windows Terminal when installed, otherwise a
+/// Command Prompt window.
+pub fn open_terminal(dir: &Path) -> Result<()> {
+    if !dir.is_dir() {
+        return Err(AppError::new(
+            cooltools_core::ErrorCode::NotFound,
+            format!("The folder {} doesn't exist", dir.display()),
+        ));
+    }
+    #[cfg(windows)]
+    {
+        let wt = std::process::Command::new("wt.exe")
+            .arg("-d")
+            .arg(dir)
+            .spawn();
+        if wt.is_ok() {
+            return Ok(());
+        }
+        std::process::Command::new("cmd.exe")
+            .args(["/c", "start", "", "/D"])
+            .arg(dir)
+            .arg("cmd.exe")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| AppError::io("open a terminal", &e))
+    }
+    #[cfg(not(windows))]
+    {
+        Err(AppError::unsupported(
+            "Opening a terminal is only supported on Windows.",
+        ))
+    }
+}

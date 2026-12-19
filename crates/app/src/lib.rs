@@ -10,6 +10,7 @@ pub mod jsonlab_vm;
 pub mod lines;
 pub mod registry;
 pub mod settings;
+pub mod syncpilot_vm;
 
 use settings::AppSettings;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -231,6 +232,7 @@ pub fn setup(ui: &AppWindow) {
     jsonlab_vm::install(&ui);
     codepack_vm::install(&ui);
     agentsync_vm::install(&ui);
+    syncpilot_vm::install(&ui);
 
     let nav = ui.global::<Nav>();
     let w = ui.as_weak();

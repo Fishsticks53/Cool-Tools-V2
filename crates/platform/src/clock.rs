@@ -52,6 +52,37 @@ pub fn from_unix_utc(secs: u64) -> LocalTime {
     }
 }
 
+/// Days since 1970-01-01 for a civil date (inverse of [`from_unix_utc`]).
+fn days_from_civil(year: u32, month: u32, day: u32) -> i64 {
+    let y = i64::from(year) - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let m = i64::from(month);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + i64::from(day) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// Seconds to add to UTC to get local time, rounded to 15 minutes. Works
+/// out the offset from the local clock, so it follows daylight saving.
+pub fn utc_offset_seconds() -> i64 {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    offset_between(&now(), &from_unix_utc(secs))
+}
+
+fn offset_between(local: &LocalTime, utc: &LocalTime) -> i64 {
+    let minutes = |t: &LocalTime| {
+        days_from_civil(t.year, t.month, t.day) * 1440
+            + i64::from(t.hour) * 60
+            + i64::from(t.minute)
+    };
+    let diff = minutes(local) - minutes(utc);
+    ((diff as f64 / 15.0).round() as i64) * 15 * 60
+}
+
 /// "Good morning" (before 12), "Good afternoon" (12–17), "Good evening".
 pub fn greeting(hour: u32) -> &'static str {
     match hour {
@@ -87,6 +118,17 @@ mod tests {
         let t = from_unix_utc(0);
         assert_eq!((t.year, t.month, t.day, t.weekday), (1970, 1, 1, 4));
         assert_eq!(short_date(&from_unix_utc(1_797_664_866)), "Sat 19 Dec");
+    }
+
+    #[test]
+    fn offsets() {
+        let utc = from_unix_utc(1_797_638_400 - 60); // 2026-12-18 23:59 UTC
+        let ist = from_unix_utc(1_797_638_400 - 60 + 19_800);
+        assert_eq!(offset_between(&ist, &utc), 19_800);
+        let ny = from_unix_utc(1_797_638_400 - 60 - 5 * 3600);
+        assert_eq!(offset_between(&ny, &utc), -18_000);
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(days_from_civil(2026, 12, 19), 20_806);
     }
 
     #[test]

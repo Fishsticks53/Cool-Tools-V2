@@ -1,0 +1,477 @@
+// SyncPilot (UI design §6.2): one summary line, one Update all button,
+// and everything else inside the selected repository's panel.
+
+import { ListView, CheckBox, LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, Card, Chip, PageHeading, PathField, Banner, Segmented, SectionLabel } from "widgets.slint";
+
+// tone: 0 neutral, 1 ok, 2 warn, 3 danger, 4 info
+export struct RepoRow {
+    name: string,
+    branch: string,
+    status: string,
+    tone: int,
+    when: string,
+    fix-text: string,
+    paused: bool,
+    busy: bool,
+}
+
+export struct FoundRepo {
+    name: string,
+    path: string,
+    detail: string,
+    checked: bool,
+    followed: bool,
+}
+
+export struct CommandRow {
+    label: string,
+    line: string,
+    cwd: string,
+    enabled: bool,
+}
+
+export struct RunRow {
+    when: string,
+    status: string,
+    tone: int,
+    trigger: string,
+}
+
+export struct StepRow {
+    name: string,
+    status: string,
+    tone: int,
+    seconds: string,
+}
+
+export global SyncPilot {
+    in property <bool> has-repos;
+    in property <string> summary;
+    in property <string> next-run;
+    in property <[RepoRow]> repos;
+    in property <int> selected: -1;
+    in property <bool> any-busy;
+
+    // Adding repositories
+    in property <bool> discover-visible;
+    in property <string> discover-folder;
+    in property <[FoundRepo]> found;
+    in property <bool> discover-busy;
+    in property <string> discover-text;
+    in-out property <string> clone-url;
+    in property <bool> cloning;
+
+    // The selected repository
+    in property <string> d-name;
+    in property <string> d-path;
+    in property <string> d-tracking;
+    in property <bool> d-paused;
+    in property <bool> d-busy;
+    in-out property <int> schedule-mode: 1;
+    in-out property <string> schedule-time: "08:30";
+    in-out property <string> every-hours: "6";
+    in property <string> schedule-hint;
+    in property <[CommandRow]> commands;
+    in-out property <string> new-label;
+    in-out property <string> new-line;
+    in-out property <string> new-cwd: ".";
+    in property <[RunRow]> runs;
+    in property <int> run-index: -1;
+    in property <string> run-message;
+    in property <string> run-commits;
+    in property <[StepRow]> steps;
+    in property <int> step-index: -1;
+    in property <[string]> log-lines;
+    in property <bool> confirm-remove;
+
+    in property <string> error-text;
+    in property <string> notice;
+
+    callback update-all();
+    callback update(int);
+    callback fix(int);
+    callback select(int);
+    callback open-folder();
+    callback open-terminal();
+    callback toggle-pause();
+    callback ask-remove();
+    callback cancel-remove();
+    callback remove();
+    callback schedule-mode-changed(int);
+    callback schedule-edited();
+    callback toggle-command(int, bool);
+    callback move-command(int, int);
+    callback remove-command(int);
+    callback add-command();
+    callback select-run(int);
+    callback select-step(int);
+
+    callback show-discover();
+    callback hide-discover();
+    callback browse-discover();
+    callback toggle-found(int, bool);
+    callback start-following();
+    callback clone();
+    callback dismiss-error();
+    callback dismiss-notice();
+}
+
+component StatusIcon inherits Text {
+    in property <int> tone;
+    width: 16px;
+    text: tone == 1 ? "●" : tone == 2 ? "⚠" : tone == 3 ? "✖" : tone == 4 ? "⟳" : "○";
+    color: tone == 1 ? Theme.ok : tone == 2 ? Theme.warn : tone == 3 ? Theme.danger : tone == 4 ? Theme.info : Theme.text-dim;
+    font-size: Theme.font-body;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
+component StepNumber inherits Rectangle {
+    in property <string> n;
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: Theme.accent;
+    Text { text: root.n; color: Theme.on-accent; font-weight: 600; font-family: Theme.ui-font; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+component Discover inherits Card {
+    VerticalLayout {
+        alignment: start;
+        padding: Theme.space-5;
+        spacing: Theme.space-4;
+        Text { text: "Keep your repositories up to date."; color: Theme.text; font-size: Theme.font-title; font-weight: 600; font-family: Theme.ui-font; }
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            StepNumber { n: "1"; }
+            PathField {
+                horizontal-stretch: 1;
+                label: "Choose the folder that holds your projects";
+                path: SyncPilot.discover-folder;
+                show-open: false;
+                browse => { SyncPilot.browse-discover(); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            StepNumber { n: "2"; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 6px;
+                Text {
+                    text: SyncPilot.discover-busy ? "Looking for Git repositories…" : SyncPilot.discover-text != "" ? SyncPilot.discover-text : "Pick the ones to follow.";
+                    color: Theme.text;
+                    font-family: Theme.ui-font;
+                }
+                if SyncPilot.found.length > 0: Rectangle {
+                    height: min(SyncPilot.found.length * 34px + 2px, 240px);
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    border-radius: Theme.radius-control;
+                    ListView {
+                        for f[i] in SyncPilot.found: HorizontalLayout {
+                            height: 34px;
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 10px;
+                            CheckBox {
+                                text: f.name;
+                                checked: f.checked;
+                                enabled: !f.followed;
+                                toggled => { SyncPilot.toggle-found(i, self.checked); }
+                            }
+                            Text { horizontal-stretch: 1; text: f.followed ? "Already followed" : f.detail; color: Theme.text-dim; font-family: Theme.ui-font; vertical-alignment: center; overflow: elide; }
+                            Text { text: f.path; color: Theme.text-dim; font-family: Theme.mono-font; font-size: Theme.font-small; vertical-alignment: center; overflow: elide; max-width: 320px; }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            StepNumber { n: "3"; }
+            Text {
+                horizontal-stretch: 1;
+                text: "Updates run daily at 08:30 while Cool Tools is open; missed runs catch up when you open it. You can change this per repository.";
+                color: Theme.text-dim;
+                font-family: Theme.ui-font;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+            Button { text: "Start following"; kind: 0; enabled: !SyncPilot.discover-busy && SyncPilot.found.length > 0; clicked => { SyncPilot.start-following(); } }
+        }
+
+        Rectangle { height: 1px; background: Theme.border; }
+
+        HorizontalLayout {
+            spacing: Theme.space-2;
+            Text { text: "Or paste a repository link to clone it into the folder above:"; color: Theme.text-dim; font-family: Theme.ui-font; vertical-alignment: center; }
+            LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: "https://github.com/owner/repo.git";
+                text <=> SyncPilot.clone-url;
+                enabled: !SyncPilot.cloning;
+                accessible-label: "Repository link";
+            }
+            Button {
+                text: SyncPilot.cloning ? "Cloning…" : "Clone";
+                enabled: !SyncPilot.cloning && SyncPilot.clone-url != "" && SyncPilot.discover-folder != "";
+                clicked => { SyncPilot.clone(); }
+            }
+        }
+
+        if SyncPilot.has-repos: HorizontalLayout {
+            alignment: end;
+            Button { text: "Back to repositories"; kind: 2; clicked => { SyncPilot.hide-discover(); } }
+        }
+    }
+}
+
+component RepoList inherits Card {
+    ListView {
+        for r[i] in SyncPilot.repos: Rectangle {
+            height: 52px;
+            background: SyncPilot.selected == i ? Theme.surface-2 : ta.has-hover ? Theme.surface-2.transparentize(50%) : transparent;
+            ta := TouchArea { clicked => { SyncPilot.select(i); } }
+            Rectangle { x: 0; width: 3px; background: SyncPilot.selected == i ? Theme.accent : transparent; }
+            HorizontalLayout {
+                padding-left: Theme.space-4;
+                padding-right: Theme.space-3;
+                spacing: Theme.space-3;
+                StatusIcon { tone: r.busy ? 4 : r.paused ? 0 : r.tone; }
+                VerticalLayout {
+                    alignment: center;
+                    width: 150px;
+                    Text { text: r.name; color: Theme.text; font-weight: 600; font-family: Theme.ui-font; overflow: elide; }
+                    Text { text: r.when == "" ? r.branch : r.branch + " · " + r.when; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; overflow: elide; }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: r.busy ? "Updating…" : r.status;
+                    color: r.busy ? Theme.info : Theme.text;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+                if r.fix-text != "" && !r.busy: VerticalLayout {
+                    alignment: center;
+                    Button { text: r.fix-text; kind: 1; clicked => { SyncPilot.fix(i); } }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        text: r.paused ? "Paused" : "⟳";
+                        tooltip: "Update now";
+                        kind: 2;
+                        enabled: !r.busy && !r.paused;
+                        clicked => { SyncPilot.update(i); }
+                    }
+                }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+        }
+    }
+}
+
+component Detail inherits Card {
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-4;
+            spacing: Theme.space-3;
+            alignment: start;
+
+            Text { text: SyncPilot.d-name; color: Theme.text; font-size: Theme.font-large; font-weight: 600; font-family: Theme.ui-font; overflow: elide; }
+            Text { text: SyncPilot.d-path; color: Theme.text-dim; font-family: Theme.mono-font; font-size: Theme.font-small; overflow: elide; }
+            Text { text: SyncPilot.d-tracking; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; }
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                alignment: start;
+                Button { text: "Open folder"; clicked => { SyncPilot.open-folder(); } }
+                Button { text: "Open terminal"; clicked => { SyncPilot.open-terminal(); } }
+                Button { text: SyncPilot.d-paused ? "Resume" : "Pause"; kind: 2; clicked => { SyncPilot.toggle-pause(); } }
+                Button { text: "Stop following"; kind: 2; enabled: !SyncPilot.d-busy; clicked => { SyncPilot.ask-remove(); } }
+            }
+            if SyncPilot.confirm-remove: Rectangle {
+                background: Theme.danger-bg;
+                border-radius: Theme.radius-control;
+                border-width: 1px;
+                border-color: Theme.danger;
+                HorizontalLayout {
+                    padding: Theme.space-3;
+                    spacing: Theme.space-2;
+                    Text { horizontal-stretch: 1; text: "Stop following " + SyncPilot.d-name + "? The folder and its files stay on disk."; color: Theme.text; font-family: Theme.ui-font; wrap: word-wrap; vertical-alignment: center; }
+                    Button { text: "Cancel"; kind: 1; clicked => { SyncPilot.cancel-remove(); } }
+                    Button { text: "Stop following"; kind: 3; clicked => { SyncPilot.remove(); } }
+                }
+            }
+
+            SectionLabel { text: "SCHEDULE"; }
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                alignment: start;
+                Segmented {
+                    options: ["Off", "Daily at", "Every N hours"];
+                    selected <=> SyncPilot.schedule-mode;
+                    changed(m) => { SyncPilot.schedule-mode-changed(m); }
+                }
+                if SyncPilot.schedule-mode == 1: LineEdit {
+                    width: 80px;
+                    text <=> SyncPilot.schedule-time;
+                    accessible-label: "Daily time (HH:MM, 24-hour)";
+                    edited => { SyncPilot.schedule-edited(); }
+                }
+                if SyncPilot.schedule-mode == 2: LineEdit {
+                    width: 60px;
+                    text <=> SyncPilot.every-hours;
+                    accessible-label: "Hours between updates";
+                    edited => { SyncPilot.schedule-edited(); }
+                }
+            }
+            if SyncPilot.schedule-hint != "": Text { text: SyncPilot.schedule-hint; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap; }
+
+            SectionLabel { text: "AFTER UPDATING, RUN"; }
+            if SyncPilot.commands.length == 0: Text { text: "No commands. Pulling is all that happens."; color: Theme.text-dim; font-family: Theme.ui-font; }
+            for c[i] in SyncPilot.commands: HorizontalLayout {
+                spacing: 6px;
+                CheckBox {
+                    text: c.label;
+                    checked: c.enabled;
+                    toggled => { SyncPilot.toggle-command(i, self.checked); }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: (c.cwd == "." ? "" : c.cwd + " › ") + (c.line == c.label ? "" : c.line);
+                    color: Theme.text-dim;
+                    font-family: Theme.mono-font;
+                    font-size: Theme.font-small;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Button { text: "↑"; kind: 2; enabled: i > 0; tooltip: "Move up"; clicked => { SyncPilot.move-command(i, -1); } }
+                Button { text: "↓"; kind: 2; enabled: i < SyncPilot.commands.length - 1; tooltip: "Move down"; clicked => { SyncPilot.move-command(i, 1); } }
+                Button { text: "✕"; kind: 2; tooltip: "Remove"; clicked => { SyncPilot.remove-command(i); } }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                LineEdit { width: 90px; placeholder-text: "Name"; text <=> SyncPilot.new-label; accessible-label: "Command name"; }
+                LineEdit { horizontal-stretch: 1; placeholder-text: "Command"; text <=> SyncPilot.new-line; accessible-label: "Command line"; }
+                LineEdit { width: 50px; placeholder-text: "."; text <=> SyncPilot.new-cwd; accessible-label: "Folder inside the repository"; }
+                Button { text: "Add"; enabled: SyncPilot.new-line != ""; clicked => { SyncPilot.add-command(); } }
+            }
+
+            SectionLabel { text: "RECENT RUNS"; }
+            if SyncPilot.runs.length == 0: Text { text: "No runs yet."; color: Theme.text-dim; font-family: Theme.ui-font; }
+            for run[i] in SyncPilot.runs: Rectangle {
+                height: 30px;
+                border-radius: Theme.radius-control;
+                background: SyncPilot.run-index == i ? Theme.surface-2 : rta.has-hover ? Theme.surface-2.transparentize(50%) : transparent;
+                rta := TouchArea { clicked => { SyncPilot.select-run(i); } }
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: Theme.space-2;
+                    StatusIcon { tone: run.tone; }
+                    Text { horizontal-stretch: 1; text: run.status; color: Theme.text; font-family: Theme.ui-font; vertical-alignment: center; overflow: elide; }
+                    Text { text: run.trigger + " · " + run.when; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; vertical-alignment: center; }
+                }
+            }
+            if SyncPilot.run-index >= 0: VerticalLayout {
+                spacing: 6px;
+                Text { text: SyncPilot.run-message; color: Theme.text; font-family: Theme.ui-font; wrap: word-wrap; }
+                if SyncPilot.run-commits != "": Text { text: SyncPilot.run-commits; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap; }
+                for s[j] in SyncPilot.steps: Rectangle {
+                    height: 26px;
+                    border-radius: Theme.radius-control;
+                    background: SyncPilot.step-index == j ? Theme.surface-2 : transparent;
+                    TouchArea { clicked => { SyncPilot.select-step(j); } }
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        padding-right: 6px;
+                        spacing: Theme.space-2;
+                        VerticalLayout { alignment: center; Chip { text: s.status; tone: s.tone; } }
+                        Text { horizontal-stretch: 1; text: s.name; color: Theme.text; font-family: Theme.ui-font; vertical-alignment: center; overflow: elide; }
+                        Text { text: s.seconds; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; vertical-alignment: center; }
+                    }
+                }
+                if SyncPilot.log-lines.length > 0: Rectangle {
+                    height: min(SyncPilot.log-lines.length * 18px + 12px, 260px);
+                    background: Theme.surface;
+                    border-radius: Theme.radius-control;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    clip: true;
+                    ListView {
+                        x: 1px;
+                        y: 1px;
+                        width: parent.width - 2px;
+                        height: parent.height - 2px;
+                        for l in SyncPilot.log-lines: Text {
+                            height: 18px;
+                            x: 8px;
+                            text: l;
+                            color: Theme.text;
+                            font-family: Theme.mono-font;
+                            font-size: Theme.font-small;
+                            overflow: clip;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SyncPilotPage {
+    VerticalLayout {
+        padding: Theme.space-5;
+        spacing: Theme.space-3;
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            PageHeading {
+                horizontal-stretch: 1;
+                title: "SyncPilot";
+                description: "Keep your repositories up to date. It only ever fast-forwards: anything with local changes is skipped and left alone.";
+            }
+            if SyncPilot.has-repos: VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                Button { text: SyncPilot.any-busy ? "Updating…" : "Update all"; kind: 0; enabled: !SyncPilot.any-busy; clicked => { SyncPilot.update-all(); } }
+                Text { text: SyncPilot.next-run; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; horizontal-alignment: right; }
+            }
+        }
+
+        if SyncPilot.error-text != "": Banner {
+            tone: 3;
+            title: SyncPilot.error-text;
+            close => { SyncPilot.dismiss-error(); }
+        }
+        if SyncPilot.notice != "": Banner {
+            tone: 1;
+            title: SyncPilot.notice;
+            close => { SyncPilot.dismiss-notice(); }
+        }
+
+        if !SyncPilot.has-repos || SyncPilot.discover-visible: Discover { vertical-stretch: 0; }
+        if !SyncPilot.has-repos || SyncPilot.discover-visible: Rectangle { vertical-stretch: 1; }
+
+        if SyncPilot.has-repos && !SyncPilot.discover-visible: HorizontalLayout {
+            spacing: Theme.space-3;
+            Text { horizontal-stretch: 1; text: SyncPilot.summary; color: Theme.text-dim; font-family: Theme.ui-font; vertical-alignment: center; }
+            Button { text: "+ Add repositories…"; kind: 2; clicked => { SyncPilot.show-discover(); } }
+        }
+        if SyncPilot.has-repos && !SyncPilot.discover-visible: HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: Theme.space-3;
+            RepoList { horizontal-stretch: 1; }
+            if SyncPilot.selected >= 0: Detail { width: 420px; }
+        }
+    }
+}

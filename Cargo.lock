@@ -814,6 +814,7 @@ dependencies = [
  "cooltools-core",
  "cooltools-jsonlab",
  "cooltools-platform",
+ "cooltools-syncpilot",
  "serde",
  "serde_json",
  "slint",

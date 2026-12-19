@@ -18,7 +18,8 @@ reference for how features should behave; no code was carried over.
 | JSONLab | **Working**: format, minify, sort keys, strip nulls, flatten/unflatten, YAML and TOML conversion, JSONPath query, structural diff, TypeScript and Pydantic generation |
 | CodePack | **Working**: pick a folder, see what will be packed and what is left out (and why), create a deterministic ZIP of Markdown bundles in the outputs folder |
 | AgentSync | **Working** (instructions): one global text plus a per-agent addition or replacement for Claude Code, Codex and Antigravity, at user or project level; presets; diff review; all-or-nothing writes that only touch a marked block. The skills browser is not built yet |
-| SyncPilot, PortPilot, Key Vault, MarkItDown | Planned (see `docs/implementation/STAGES.md`) |
+| SyncPilot | **Working** (while the app is open): find or clone repositories, fetch then fast-forward only (anything with local changes, local commits or another branch is skipped and left alone), run after-update commands in order, daily or every-N-hours schedules with catch-up for runs missed while the app was closed, last 20 runs with step logs. Tray, notifications and start at login come with hardening |
+| PortPilot, Key Vault, MarkItDown | Planned (see `docs/implementation/STAGES.md`) |
 
 ## Layout
 
@@ -28,6 +29,7 @@ crates/platform   Windows APIs (file/folder dialogs, clipboard, clock); all unsa
 crates/jsonlab    JSONLab logic (pure Rust, no UI)
 crates/codepack   CodePack logic: scan, ignore rules, secret checks, bundles, ZIP
 crates/agentsync  AgentSync logic: agent file paths, managed block, plan, apply with rollback, presets
+crates/syncpilot  SyncPilot logic: discovery, schedules, fast-forward-only update, commands, clone
 crates/app        the Slint window (cooltools.exe)
 docs/             requirements (BRD, SRS), UI design, decisions
 ```
