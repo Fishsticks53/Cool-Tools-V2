@@ -6,9 +6,10 @@ import { HomePage, Home, ToolTile } from "home.slint";
 import { JsonLabPage, JsonLab } from "jsonlab.slint";
 import { SettingsPage, Settings } from "settings.slint";
 import { PlaceholderPage } from "placeholder.slint";
+import { CodePackPage, CodePack } from "codepack.slint";
 import { ViewLine } from "editor.slint";
 
-export { Theme, Home, ToolTile, JsonLab, Settings, ViewLine }
+export { Theme, Home, ToolTile, JsonLab, Settings, ViewLine, CodePack }
 
 export struct NavItem {
     page: int,
@@ -171,7 +172,7 @@ export component AppWindow inherits Window {
                 Rectangle {
                     horizontal-stretch: 1;
                     if Nav.page == 0: HomePage { width: parent.width; height: parent.height; }
-                    if Nav.page == 1: PlaceholderPage { width: parent.width; height: parent.height; title: "CodePack"; description: "Pack a project into Markdown bundles for an AI assistant."; stage: "the next stage"; }
+                    if Nav.page == 1: CodePackPage { width: parent.width; height: parent.height; }
                     if Nav.page == 2: PlaceholderPage { width: parent.width; height: parent.height; title: "AgentSync"; description: "Keep Claude Code, Codex and Antigravity on the same instructions."; stage: "a later stage"; }
                     if Nav.page == 3: JsonLabPage { width: parent.width; height: parent.height; }
                     if Nav.page == 4: PlaceholderPage { width: parent.width; height: parent.height; title: "Key Vault"; description: "Encrypted API keys, unlocked with Windows Hello."; stage: "a later stage"; }

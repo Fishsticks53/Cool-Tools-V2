@@ -28,7 +28,7 @@ pub const TOOLS: [Tool; 7] = [
         verb: "Pack a project for an AI assistant",
         glyph: "▣",
         group: Group::Start,
-        ready: false,
+        ready: true,
         stage: "stage 2",
     },
     Tool {
@@ -107,6 +107,6 @@ mod tests {
     #[test]
     fn only_built_tools_are_marked_ready() {
         let ready: Vec<&str> = TOOLS.iter().filter(|t| t.ready).map(|t| t.name).collect();
-        assert_eq!(ready, ["JSONLab"]);
+        assert_eq!(ready, ["CodePack", "JSONLab"]);
     }
 }

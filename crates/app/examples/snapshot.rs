@@ -111,5 +111,10 @@ fn main() {
     ui.global::<Nav>().invoke_navigate(8);
     save(&window, &dir.join("settings.ppm"));
     ui.global::<Nav>().invoke_navigate(1);
+    save(&window, &dir.join("codepack-empty.ppm"));
+    let here = std::env::current_dir().unwrap();
+    cooltools::codepack_vm::inspect_for_snapshot(&ui, &here);
+    save(&window, &dir.join("codepack.ppm"));
+    ui.global::<Nav>().invoke_navigate(5);
     save(&window, &dir.join("placeholder.ppm"));
 }

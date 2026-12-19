@@ -1,0 +1,204 @@
+// CodePack (UI design §6.3): choose folder → automatic inspection →
+// optional advanced settings → Create bundle → result.
+
+import { StandardTableView, Switch, SpinBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, Card, Chip, PageHeading, PathField, Banner, SectionLabel } from "widgets.slint";
+
+export global CodePack {
+    in property <string> folder;
+    // 0 nothing chosen, 1 inspecting, 2 inspected, 3 packing
+    in property <int> phase: 0;
+    in property <string> progress-text;
+    in property <int> included;
+    in property <int> ignored;
+    in property <int> sensitive;
+    in property <int> binary;
+    in property <int> too-large;
+    in property <int> unreadable;
+    in property <int> pruned-dirs;
+    in property <string> included-size;
+    in property <string> git-line;
+    in property <[[StandardListViewItem]]> omitted-rows;
+
+    in-out property <bool> include-lockfiles: true;
+    in-out property <int> max-file-kb: 1024;
+    in-out property <int> bundle-kchars: 250;
+    in-out property <bool> show-advanced: false;
+
+    in property <bool> has-result;
+    in property <string> result-path;
+    in property <string> result-detail;
+    in property <string> notice;
+
+    in property <string> error-text;
+
+    callback browse();
+    callback reinspect();
+    callback pack();
+    callback cancel();
+    callback open-result();
+    callback copy-result-path();
+    callback dismiss-error();
+}
+
+component Stat {
+    in property <string> label;
+    in property <int> value;
+    in property <int> tone: 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: label + ": " + value;
+    VerticalLayout {
+        spacing: 2px;
+        Text {
+            text: root.value;
+            font-size: Theme.font-large;
+            font-weight: 600;
+            font-family: Theme.ui-font;
+            color: root.tone == 1 ? Theme.ok : root.tone == 3 ? Theme.danger : root.tone == 2 ? Theme.warn : Theme.text;
+        }
+        Text { text: root.label; font-size: Theme.font-small; color: Theme.text-dim; font-family: Theme.ui-font; }
+    }
+}
+
+export component CodePackPage {
+    VerticalLayout {
+        padding: Theme.space-5;
+        spacing: Theme.space-3;
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            PageHeading {
+                horizontal-stretch: 1;
+                title: "CodePack";
+                description: "Pack a project into Markdown bundles for an AI assistant. The project itself is never changed.";
+            }
+            VerticalLayout {
+                alignment: start;
+                if CodePack.phase == 3: Button { text: "Cancel"; clicked => { CodePack.cancel(); } }
+                if CodePack.phase != 3: Button {
+                    text: "Create bundle";
+                    kind: 0;
+                    enabled: CodePack.phase == 2 && CodePack.included > 0;
+                    clicked => { CodePack.pack(); }
+                }
+            }
+        }
+
+        if CodePack.error-text != "": Banner {
+            tone: 3;
+            title: CodePack.error-text;
+            close => { CodePack.dismiss-error(); }
+        }
+
+        Card {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+                SectionLabel { text: "1  CHOOSE A PROJECT FOLDER"; }
+                PathField {
+                    path: CodePack.folder;
+                    placeholder: "No folder chosen";
+                    show-open: false;
+                    browse => { CodePack.browse(); }
+                }
+                if CodePack.phase == 1 || CodePack.phase == 3: HorizontalLayout {
+                    spacing: Theme.space-2;
+                    Text { text: CodePack.progress-text; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-body; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    if CodePack.phase == 1: Button { text: "Cancel"; kind: 2; clicked => { CodePack.cancel(); } }
+                }
+            }
+        }
+
+        if CodePack.phase >= 2: Card {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+                HorizontalLayout {
+                    SectionLabel { text: "2  WHAT WILL BE PACKED"; vertical-alignment: center; }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: CodePack.git-line; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; vertical-alignment: center; }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-6;
+                    alignment: start;
+                    Stat { label: "files included (" + CodePack.included-size + ")"; value: CodePack.included; tone: 1; }
+                    Stat { label: "ignored"; value: CodePack.ignored; }
+                    Stat { label: "sensitive (left out)"; value: CodePack.sensitive; tone: CodePack.sensitive > 0 ? 2 : 0; }
+                    Stat { label: "binary"; value: CodePack.binary; }
+                    Stat { label: "too large"; value: CodePack.too-large; }
+                    Stat { label: "unreadable"; value: CodePack.unreadable; tone: CodePack.unreadable > 0 ? 3 : 0; }
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    Button {
+                        text: CodePack.show-advanced ? "Hide advanced settings" : "Advanced settings";
+                        kind: 2;
+                        clicked => { CodePack.show-advanced = !CodePack.show-advanced; }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                if CodePack.show-advanced: VerticalLayout {
+                    spacing: Theme.space-2;
+                    HorizontalLayout {
+                        spacing: Theme.space-3;
+                        Switch {
+                            text: "Include lockfiles (package-lock.json, Cargo.lock and so on)";
+                            checked <=> CodePack.include-lockfiles;
+                            toggled => { CodePack.reinspect(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-3;
+                        Text { text: "Largest file to include (KB)"; color: Theme.text; font-family: Theme.ui-font; vertical-alignment: center; min-width: 220px; }
+                        SpinBox {
+                            minimum: 1;
+                            maximum: 65536;
+                            value <=> CodePack.max-file-kb;
+                            edited => { CodePack.reinspect(); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.space-3;
+                        Text { text: "Bundle size (thousand characters)"; color: Theme.text; font-family: Theme.ui-font; vertical-alignment: center; min-width: 220px; }
+                        SpinBox { minimum: 10; maximum: 5000; value <=> CodePack.bundle-kchars; }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Text {
+                        text: "Extra ignore rules go in a .llmignore file in the project (same syntax as .gitignore).";
+                        color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
+        if CodePack.has-result: Banner {
+            tone: 1;
+            title: "Bundle ready: " + CodePack.result-path;
+            body: CodePack.result-detail;
+            action-text: "Open folder";
+            closable: false;
+            action => { CodePack.open-result(); }
+        }
+        if CodePack.has-result: HorizontalLayout {
+            spacing: Theme.space-2;
+            Button { text: "Copy path"; clicked => { CodePack.copy-result-path(); } }
+            Text { text: CodePack.notice; color: Theme.ok; font-family: Theme.ui-font; font-size: Theme.font-small; vertical-alignment: center; }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        if CodePack.phase >= 2: VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 6px;
+            SectionLabel { text: "LEFT OUT (" + CodePack.omitted-rows.length + ")"; }
+            StandardTableView {
+                vertical-stretch: 1;
+                columns: [{ title: "Path", width: 360px }, { title: "Why" , width: 110px }, { title: "Detail" }];
+                rows: CodePack.omitted-rows;
+            }
+        }
+        if CodePack.phase < 2: Rectangle { vertical-stretch: 1; }
+    }
+}

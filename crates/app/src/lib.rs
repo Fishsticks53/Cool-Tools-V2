@@ -4,6 +4,7 @@
 
 slint::include_modules!();
 
+pub mod codepack_vm;
 pub mod jsonlab_vm;
 pub mod lines;
 pub mod registry;
@@ -174,6 +175,16 @@ fn install_settings(ui: &AppWindow, state: Rc<RefCell<AppSettings>>) {
     });
 }
 
+/// The outputs folder from the current settings.
+pub fn outputs_dir() -> std::path::PathBuf {
+    SETTINGS.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .map(|s| s.borrow().outputs_dir())
+            .unwrap_or_else(cooltools_platform::dirs::default_outputs_dir)
+    })
+}
+
 thread_local! {
     // Lets worker-thread results (delivered on the UI thread) reach the settings.
     static SETTINGS: RefCell<Option<Rc<RefCell<AppSettings>>>> = const { RefCell::new(None) };
@@ -217,6 +228,7 @@ pub fn setup(ui: &AppWindow) {
     install_settings(&ui, state.clone());
     ui.global::<Settings>().set_notice(settings_notice.into());
     jsonlab_vm::install(&ui);
+    codepack_vm::install(&ui);
 
     let nav = ui.global::<Nav>();
     let w = ui.as_weak();

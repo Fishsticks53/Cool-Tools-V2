@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/platform", "crates/jsonlab", "crates/app"]
+members = ["crates/core", "crates/platform", "crates/jsonlab", "crates/codepack", "crates/app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -21,6 +21,10 @@ slint = "1.19.1"
 slint-build = "1.19.1"
 yaml-rust2 = "=0.13.2"
 toml = "=1.2.3"
+ignore = "=0.4.35"
+regex = "=1.13.2"
+# Deflate only (pure-Rust zlib-rs backend); no other compression methods.
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

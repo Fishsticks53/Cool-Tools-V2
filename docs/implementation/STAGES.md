@@ -8,8 +8,8 @@ branch.
 |---|---|---|
 | 0 | Workspace, core (errors, storage, paths), platform (dialogs, clipboard, clock), app shell (sidebar, Home, Settings with About), themes, CI | Done (2026-12-19) |
 | 1 | JSONLab: lossless parser, transforms, RFC 6901, JSONPath, YAML/TOML, diff, generators; hybrid editor, virtualised viewer, result tables | Done (2026-12-19) |
-| 2 | CodePack (uses the approved `ignore`, `zip`, `regex` crates) | Next |
-| 3 | AgentSync and SyncPilot | Planned |
+| 2 | CodePack: scan with directory pruning, nested .gitignore/.llmignore, secret and binary checks, bundles, deterministic ZIP, progress and cancel | Done (2026-12-19) |
+| 3 | AgentSync and SyncPilot | Next |
 | 4 | PortPilot | Planned |
 | 5 | Key Vault (security review gate) | Planned; needs crypto crates approved |
 | 6 | MarkItDown | Planned; needs document-format crates approved |
@@ -17,5 +17,6 @@ branch.
 
 ## Verified so far
 
+- CodePack's `manifest.json` no longer records the time it was made, so the same project gives a byte-identical ZIP (BR-CP-001); the Git commit identifies the snapshot. `git status` runs with `GIT_OPTIONAL_LOCKS=0` so the scanned project's index is never refreshed.
 - Linux: all unit tests, clippy for Linux and `x86_64-pc-windows-gnu`, headless screenshots of Home, JSONLab (small, large, error, query, diff), Settings in dark and light.
 - Not yet verified on a real Windows machine: the window itself, file dialogs, clipboard, fonts, IME input in the editor, keystroke speed at 32 KB on the GPU renderer.

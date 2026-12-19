@@ -16,7 +16,8 @@ reference for how features should behave; no code was carried over.
 | Tool | State |
 |---|---|
 | JSONLab | **Working**: format, minify, sort keys, strip nulls, flatten/unflatten, YAML and TOML conversion, JSONPath query, structural diff, TypeScript and Pydantic generation |
-| CodePack, AgentSync, SyncPilot, PortPilot, Key Vault, MarkItDown | Planned (see `docs/implementation/STAGES.md`) |
+| CodePack | **Working**: pick a folder, see what will be packed and what is left out (and why), create a deterministic ZIP of Markdown bundles in the outputs folder |
+| AgentSync, SyncPilot, PortPilot, Key Vault, MarkItDown | Planned (see `docs/implementation/STAGES.md`) |
 
 ## Layout
 
@@ -24,6 +25,7 @@ reference for how features should behave; no code was carried over.
 crates/core       typed errors, atomic JSON storage, path containment
 crates/platform   Windows APIs (file/folder dialogs, clipboard, clock); all unsafe code lives here
 crates/jsonlab    JSONLab logic (pure Rust, no UI)
+crates/codepack   CodePack logic: scan, ignore rules, secret checks, bundles, ZIP
 crates/app        the Slint window (cooltools.exe)
 docs/             requirements (BRD, SRS), UI design, decisions
 ```

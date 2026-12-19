@@ -12,4 +12,7 @@ Direct dependencies of Cool Tools and their licenses (read from each crate's
 | windows | 0.101.0 | MIT OR Apache-2.0 | Windows dialogs, clipboard, clock |
 | yaml-rust2 | 0.13.2 | MIT OR Apache-2.0 | JSONLab YAML conversion |
 | toml | 1.2.3 | MIT OR Apache-2.0 | JSONLab TOML conversion |
+| ignore | 0.4.35 | Unlicense OR MIT | CodePack .gitignore/.llmignore matching |
+| regex | 1.13.2 | MIT OR Apache-2.0 | CodePack credential patterns |
+| zip | 9.9.0 (deflate only) | MIT | CodePack ZIP output |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | tests only |
