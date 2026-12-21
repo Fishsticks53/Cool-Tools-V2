@@ -6,6 +6,7 @@ slint::include_modules!();
 
 pub mod agentsync_vm;
 pub mod codepack_vm;
+pub mod desktop_shell;
 pub mod jsonlab_vm;
 pub mod keyvault_vm;
 pub mod lines;
@@ -195,11 +196,25 @@ thread_local! {
     static SETTINGS: RefCell<Option<Rc<RefCell<AppSettings>>>> = const { RefCell::new(None) };
 }
 
-/// Builds the window and runs the event loop until it closes.
+/// Builds the window and runs the event loop until the user quits. With
+/// `--background` (used when starting at sign-in) the window stays in the
+/// tray until opened.
 pub fn run() -> Result<(), slint::PlatformError> {
+    if !desktop_shell::claim_single_instance() {
+        // Another copy is running and has been asked to come forward.
+        return Ok(());
+    }
+    let background = std::env::args().skip(1).any(|a| a == "--background");
     let ui = AppWindow::new()?;
     setup(&ui);
-    ui.run()
+    let state = SETTINGS
+        .with(|cell| cell.borrow().clone())
+        .unwrap_or_default();
+    let has_tray = desktop_shell::install(&ui, state);
+    if !(background && has_tray) {
+        ui.show()?;
+    }
+    slint::run_event_loop_until_quit()
 }
 
 /// Loads settings and wires every page. Separate from [`run`] so headless

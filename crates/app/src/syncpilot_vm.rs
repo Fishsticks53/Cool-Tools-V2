@@ -10,6 +10,8 @@ use cooltools_syncpilot::{
     Command, Repo, Run, RunStatus, Schedule, StepStatus, discover, schedule, store, update,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+pub const PAGE: i32 = 7;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -28,6 +30,11 @@ struct State {
     discover_root: Option<PathBuf>,
     discover_generation: u64,
     timer: Option<slint::Timer>,
+    /// Results of scheduled runs since the queue was last empty: (repo id,
+    /// outcome); `None` means the update could not run at all.
+    batch: Vec<(String, Option<RunStatus>)>,
+    /// The repository to show when the last batch notice is clicked.
+    notice_target: Option<String>,
 }
 
 thread_local! {
@@ -391,7 +398,25 @@ fn pump(ui: &AppWindow) {
         None
     });
     refresh(ui);
-    let Some((repo, trigger)) = next else { return };
+    let Some((repo, trigger)) = next else {
+        let finished = with(|s| {
+            (s.running.is_none() && s.queue.is_empty()).then(|| std::mem::take(&mut s.batch))
+        });
+        if let Some(batch) = finished.filter(|b| !b.is_empty()) {
+            let (title, body) = batch_notice(&batch);
+            let attention = batch
+                .iter()
+                .find(|(_, o)| matches!(o, None | Some(RunStatus::Skipped | RunStatus::Failed)))
+                .map(|(id, _)| id.clone());
+            with(|s| s.notice_target = attention);
+            crate::desktop_shell::notify(
+                &title,
+                &body,
+                crate::desktop_shell::NoticeTarget::SyncPilot,
+            );
+        }
+        return;
+    };
     ui.global::<crate::Nav>()
         .set_status(format!("SyncPilot: updating {}…", repo.name).into());
     let weak = ui.as_weak();
@@ -401,6 +426,10 @@ fn pump(ui: &AppWindow) {
             let id = repo.id.clone();
             with(|s| {
                 s.running = None;
+                if trigger == "schedule" {
+                    let outcome = result.as_ref().ok().map(|run| run.status);
+                    s.batch.push((id.clone(), outcome));
+                }
                 if let (Ok(run), Some(r)) = (result, s.repos.iter_mut().find(|r| r.id == id)) {
                     r.push_run(run);
                     if s.selected.as_deref() == Some(id.as_str()) {
@@ -414,6 +443,60 @@ fn pump(ui: &AppWindow) {
             pump(&ui);
         });
     });
+}
+
+/// The tray notice for a finished batch of scheduled updates (FR-SP-009),
+/// for example "4 updated, 1 needs attention".
+fn batch_notice(batch: &[(String, Option<RunStatus>)]) -> (String, String) {
+    let count =
+        |want: fn(&Option<RunStatus>) -> bool| batch.iter().filter(|(_, o)| want(o)).count();
+    let updated = count(|o| matches!(o, Some(RunStatus::Updated)));
+    let current = count(|o| matches!(o, Some(RunStatus::UpToDate)));
+    let attention = batch.len() - updated - current;
+    let mut parts = Vec::new();
+    if updated > 0 {
+        parts.push(format!("{updated} updated"));
+    }
+    if current > 0 {
+        parts.push(format!("{current} already up to date"));
+    }
+    if attention > 0 {
+        parts.push(format!(
+            "{attention} need{} attention",
+            if attention == 1 { "s" } else { "" }
+        ));
+    }
+    let title = if attention > 0 {
+        "SyncPilot: a repository needs attention".to_string()
+    } else {
+        "SyncPilot: scheduled updates finished".to_string()
+    };
+    (title, parts.join(", "))
+}
+
+/// Whether any enabled repository has a schedule, so closing the window
+/// should offer to keep running in the tray.
+pub fn has_active_schedule() -> bool {
+    with(|s| {
+        s.repos
+            .iter()
+            .any(|r| r.enabled && r.schedule != Schedule::Off)
+    })
+}
+
+/// Queues every enabled repository (the tray's "Update all repositories").
+pub fn update_all(ui: &AppWindow) {
+    ui.global::<SyncPilot>().invoke_update_all();
+}
+
+/// Shows the repository named by the last batch notice, if any.
+pub fn open_notice_target(ui: &AppWindow) {
+    if let Some(i) = with(|s| {
+        let id = s.notice_target.take()?;
+        s.repos.iter().position(|r| r.id == id)
+    }) {
+        ui.global::<SyncPilot>().invoke_select(i as i32);
+    }
 }
 
 /// Queues every enabled repository that is due (FR-SP-007).
@@ -1069,6 +1152,24 @@ pub fn discover_for_snapshot(ui: &AppWindow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn batch_notice_counts_outcomes() {
+        let b = |o| ("r".to_string(), o);
+        let (title, body) = batch_notice(&[
+            b(Some(RunStatus::Updated)),
+            b(Some(RunStatus::Updated)),
+            b(Some(RunStatus::UpToDate)),
+            b(Some(RunStatus::Failed)),
+        ]);
+        assert!(title.contains("needs attention"));
+        assert_eq!(body, "2 updated, 1 already up to date, 1 needs attention");
+        let (title, body) = batch_notice(&[b(Some(RunStatus::UpToDate)), b(None), b(None)]);
+        assert!(title.contains("needs attention"));
+        assert_eq!(body, "1 already up to date, 2 need attention");
+        let (title, _) = batch_notice(&[b(Some(RunStatus::Updated))]);
+        assert!(title.contains("finished"));
+    }
 
     #[test]
     fn relative_and_local_times() {

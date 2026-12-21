@@ -2,6 +2,8 @@
 
 import { Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
+import { Button, Card } from "widgets.slint";
+import { CheckBox } from "std-widgets.slint";
 import { HomePage, Home, ToolTile } from "home.slint";
 import { JsonLabPage, JsonLab } from "jsonlab.slint";
 import { SettingsPage, Settings } from "settings.slint";
@@ -20,6 +22,13 @@ export struct NavItem {
     label: string,
     shortcut: string,
     ready: bool,
+}
+
+// Asked the first time the window is closed while the tray icon is there.
+export global Shell {
+    in-out property <bool> close-dialog;
+    in-out property <bool> remember-choice: true;
+    callback close-choice(bool /* keep in tray */, bool /* remember */);
 }
 
 export global Nav {
@@ -187,7 +196,7 @@ export component AppWindow inherits Window {
                 }
             }
 
-            // Status bar
+            // Status bar (the close question is drawn over everything below)
             Rectangle {
                 height: 26px;
                 background: Theme.surface;
@@ -207,6 +216,37 @@ export component AppWindow inherits Window {
                         vertical-alignment: center;
                         accessible-role: AccessibleRole.text;
                     }
+                }
+            }
+        }
+    }
+
+    if Shell.close-dialog: Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: #00000080;
+        TouchArea { }
+        Card {
+            width: min(440px, parent.width - 48px);
+            height: dlg.preferred-height;
+            dlg := VerticalLayout {
+                padding: Theme.space-6;
+                spacing: Theme.space-3;
+                Text {
+                    text: "Keep Cool Tools running?";
+                    color: Theme.text; font-size: Theme.font-medium; font-weight: 600;
+                    accessible-role: AccessibleRole.text;
+                }
+                Text {
+                    text: "In the notification area, Cool Tools keeps running scheduled SyncPilot updates and opens again with one click. You can change this later in Settings.";
+                    color: Theme.text-dim; wrap: word-wrap;
+                }
+                CheckBox { text: "Remember my choice"; checked <=> Shell.remember-choice; }
+                HorizontalLayout {
+                    spacing: Theme.space-2;
+                    alignment: end;
+                    Button { text: "Quit"; kind: 1; clicked => { Shell.close-choice(false, Shell.remember-choice); } }
+                    Button { text: "Keep in tray"; kind: 0; clicked => { Shell.close-choice(true, Shell.remember-choice); } }
                 }
             }
         }

@@ -12,6 +12,9 @@ pub struct AppSettings {
     pub theme_mode: u8,
     /// Where tools save results; `None` means the default folder.
     pub outputs_dir: Option<PathBuf>,
+    /// What closing the window does: 0 ask, 1 keep running in the
+    /// notification area, 2 quit.
+    pub close_action: u8,
 }
 
 impl Default for AppSettings {
@@ -20,6 +23,7 @@ impl Default for AppSettings {
             schema: 1,
             theme_mode: 0,
             outputs_dir: None,
+            close_action: 0,
         }
     }
 }
@@ -42,6 +46,7 @@ mod tests {
         assert_eq!(s.theme_mode, 2);
         assert_eq!(s.schema, 1);
         assert!(s.outputs_dir.is_none());
+        assert_eq!(s.close_action, 0);
     }
 
     #[test]

@@ -122,6 +122,15 @@ fn main() {
 
     ui.global::<Nav>().invoke_navigate(8);
     save(&window, &dir.join("settings.ppm"));
+    // The Window section only shows where the tray exists (Windows).
+    ui.global::<cooltools::Settings>()
+        .set_desktop_available(true);
+    save(&window, &dir.join("settings-window.ppm"));
+    ui.global::<cooltools::Shell>().set_close_dialog(true);
+    save(&window, &dir.join("close-question.ppm"));
+    ui.global::<cooltools::Shell>().set_close_dialog(false);
+    ui.global::<cooltools::Settings>()
+        .set_desktop_available(false);
     ui.global::<Nav>().invoke_navigate(1);
     save(&window, &dir.join("codepack-empty.ppm"));
     let here = std::env::current_dir().unwrap();

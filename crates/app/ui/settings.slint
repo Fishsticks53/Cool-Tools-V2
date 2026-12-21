@@ -1,7 +1,7 @@
 // Settings (UI design §6.8) with the About section required by the Slint
 // Royalty-free 2.0 license (FR-X-007).
 
-import { AboutSlint, ScrollView } from "std-widgets.slint";
+import { AboutSlint, ScrollView, CheckBox } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Card, PageHeading, PathField, Segmented, SectionLabel, Button } from "widgets.slint";
 
@@ -11,7 +11,14 @@ export global Settings {
     in property <string> data-dir;
     in property <string> version;
     in property <string> notice;
+    // Desktop integration (tray, start at sign-in) is only on Windows.
+    in property <bool> desktop-available;
+    in-out property <int> close-action;
+    in-out property <bool> start-at-login;
+    in property <string> window-notice;
     callback theme-changed(int);
+    callback close-action-changed(int);
+    callback start-at-login-changed(bool);
     callback browse-outputs();
     callback open-outputs();
     callback open-data();
@@ -43,6 +50,33 @@ export component SettingsPage {
                         text: "\"Follow Windows\" uses the Windows setting from when Cool Tools started.";
                         color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; wrap: word-wrap;
                     }
+                }
+            }
+
+            if Settings.desktop-available: Card {
+                VerticalLayout {
+                    padding: Theme.space-4;
+                    spacing: Theme.space-3;
+                    SectionLabel { text: "WINDOW"; }
+                    Text { text: "When I close the window"; color: Theme.text; font-size: Theme.font-body; font-family: Theme.ui-font; }
+                    HorizontalLayout {
+                        Segmented {
+                            options: ["Ask me", "Keep running in the tray", "Quit"];
+                            selected <=> Settings.close-action;
+                            changed(i) => { Settings.close-action-changed(i); }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Text {
+                        text: "In the tray, Cool Tools keeps running scheduled SyncPilot updates. Click the tray icon to open it again, or right-click it to quit.";
+                        color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; wrap: word-wrap;
+                    }
+                    CheckBox {
+                        text: "Start Cool Tools in the tray when I sign in to Windows";
+                        checked <=> Settings.start-at-login;
+                        toggled => { Settings.start-at-login-changed(self.checked); }
+                    }
+                    if Settings.window-notice != "": Text { text: Settings.window-notice; color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; wrap: word-wrap; }
                 }
             }
 
@@ -79,7 +113,7 @@ export component SettingsPage {
                         color: Theme.text; font-size: Theme.font-body; font-family: Theme.ui-font; wrap: word-wrap;
                     }
                     Text {
-                        text: "Built with Slint (Royalty-free license 2.0) and these open-source Rust crates: serde, serde_json, thiserror, windows, yaml-rust2, toml, ignore, regex and zip. Each license is listed in THIRD-PARTY.md in the project repository.";
+                        text: "Built with Slint (Royalty-free license 2.0) and these open-source Rust crates: serde, serde_json, thiserror, windows, yaml-rust2, toml, ignore, regex, zip, aes-gcm, zeroize, quick-xml and pdf-extract. Each license is listed in THIRD-PARTY.md in the project repository.";
                         color: Theme.text-dim; font-size: Theme.font-small; font-family: Theme.ui-font; wrap: word-wrap;
                     }
                     AboutSlint { height: 180px; }

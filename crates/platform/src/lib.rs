@@ -5,6 +5,7 @@
 
 pub mod clipboard;
 pub mod clock;
+pub mod desktop;
 pub mod dialogs;
 pub mod dirs;
 pub mod procnet;
@@ -13,6 +14,8 @@ pub mod shell;
 
 #[cfg(target_os = "linux")]
 mod procnet_linux;
+#[cfg(windows)]
+mod windows_desktop;
 #[cfg(windows)]
 mod windows_impl;
 #[cfg(windows)]
