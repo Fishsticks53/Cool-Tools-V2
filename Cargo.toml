@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/platform", "crates/jsonlab", "crates/codepack", "crates/agentsync", "crates/syncpilot", "crates/portpilot", "crates/app"]
+members = ["crates/core", "crates/platform", "crates/jsonlab", "crates/codepack", "crates/agentsync", "crates/syncpilot", "crates/portpilot", "crates/keyvault", "crates/app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -25,6 +25,10 @@ ignore = "=0.4.35"
 regex = "=1.13.2"
 # Deflate only (pure-Rust zlib-rs backend); no other compression methods.
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Key Vault (approved 2026-12-21). No `getrandom`: random numbers come from
+# the operating system through cooltools-platform.
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -16,6 +16,18 @@ const H: u32 = 800;
 
 struct Headless(Rc<MinimalSoftwareWindow>);
 
+/// Screenshots only: stands in for DPAPI. Not protection of any kind.
+struct DemoProtector;
+
+impl cooltools_keyvault::Protector for DemoProtector {
+    fn protect(&self, key: &[u8]) -> cooltools_core::error::Result<Vec<u8>> {
+        Ok(key.to_vec())
+    }
+    fn unprotect(&self, blob: &[u8]) -> cooltools_core::error::Result<zeroize::Zeroizing<Vec<u8>>> {
+        Ok(zeroize::Zeroizing::new(blob.to_vec()))
+    }
+}
+
 impl Platform for Headless {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
         Ok(self.0.clone())
@@ -187,6 +199,31 @@ fn main() {
     save(&window, &dir.join("portpilot-light.ppm"));
     ui.global::<Theme>().set_mode(1);
     ui.invoke_apply_theme();
+    // Key Vault with a throwaway vault and a stand-in for DPAPI.
+    ui.global::<Nav>().invoke_navigate(4);
+    save(&window, &dir.join("keyvault-new.ppm"));
+    let vault_dir =
+        std::env::temp_dir().join(format!("cooltools-vault-demo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&vault_dir);
+    cooltools::keyvault_vm::use_vault_for_snapshot(
+        &ui,
+        &vault_dir,
+        Box::new(DemoProtector),
+        &[
+            ("Production", "OpenAI", "work, billing"),
+            ("Development", "OpenAI", "work"),
+            ("Personal token", "GitHub", ""),
+            ("Sandbox", "Stripe", "test"),
+        ],
+    );
+    save(&window, &dir.join("keyvault.ppm"));
+    ui.global::<cooltools::KeyVault>().invoke_reveal();
+    save(&window, &dir.join("keyvault-reveal.ppm"));
+    ui.global::<cooltools::KeyVault>().invoke_add();
+    save(&window, &dir.join("keyvault-add.ppm"));
+    cooltools::keyvault_vm::lock_for_snapshot(&ui);
+    save(&window, &dir.join("keyvault-locked.ppm"));
+    let _ = std::fs::remove_dir_all(&vault_dir);
     ui.global::<Nav>().invoke_navigate(6);
     save(&window, &dir.join("placeholder.ppm"));
 }

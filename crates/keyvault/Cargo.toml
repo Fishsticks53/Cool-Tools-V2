@@ -1,0 +1,21 @@
+[package]
+name = "cooltools-keyvault"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+cooltools-core = { path = "../core" }
+cooltools-platform = { path = "../platform" }
+serde.workspace = true
+serde_json.workspace = true
+aes-gcm.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

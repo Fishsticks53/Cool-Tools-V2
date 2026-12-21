@@ -8,6 +8,7 @@ pub mod clock;
 pub mod dialogs;
 pub mod dirs;
 pub mod procnet;
+pub mod secure;
 pub mod shell;
 
 #[cfg(target_os = "linux")]
@@ -16,3 +17,5 @@ mod procnet_linux;
 mod windows_impl;
 #[cfg(windows)]
 mod windows_procnet;
+#[cfg(windows)]
+mod windows_secure;

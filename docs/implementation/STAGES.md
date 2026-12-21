@@ -13,8 +13,8 @@ branch.
 | 3b | AgentSync skills browser (skills.sh through `npx skills`) | Waiting: needs the CLI's behaviour confirmed, and it downloads and runs third-party code |
 | 3c | SyncPilot: discover and clone, fetch plus fast-forward only with plain-language skip reasons, commands through `cmd /d /s /c` in a clean environment, per-repo queue and lock, schedules with missed-run catch-up, run history with step logs | Done (2026-12-19); tray, toast notifications and start at login move to stage 7 |
 | 4 | PortPilot: TCP/UDP sockets with owner, scope and project, Docker links, field-by-field process details, loopback-only probe, End process and End process tree with identity checks, port check and favourites | Done (2026-12-21) |
-| 5 | Key Vault (security review gate) | Next; `aes-gcm` and `zeroize` approved 2026-12-21 |
-| 6 | MarkItDown | Planned; `quick-xml` and `pdf-extract` approved 2026-12-21 |
+| 5 | Key Vault: AES-256-GCM per secret, DPAPI-wrapped master key, Windows Hello unlock, session limits and lock with Windows, reveal for 10 s, copy kept out of clipboard history and cleared after 30 s (ADR-003) | Done (2026-12-21), except V4 migration (needs a SQLite reader crate) and the security review before release |
+| 6 | MarkItDown | Next; `quick-xml` and `pdf-extract` approved 2026-12-21 |
 | 7 | Hardening: single instance, tray, installer, signing, accessibility pass | Planned |
 
 ## Verified so far
@@ -24,4 +24,5 @@ branch.
 - CodePack's `manifest.json` no longer records the time it was made, so the same project gives a byte-identical ZIP (BR-CP-001); the Git commit identifies the snapshot. `git status` runs with `GIT_OPTIONAL_LOCKS=0` so the scanned project's index is never refreshed.
 - SyncPilot's update is tested against real Git repositories (a bare remote, an upstream copy and a local clone): up to date, fast-forward with commands, a failing command skipping the rest, and skips for uncommitted changes, local commits, another branch and detached HEAD. The local files are never changed when a repository is skipped.
 - Linux: all unit tests, clippy for Linux and `x86_64-pc-windows-gnu`, headless screenshots of Home, JSONLab (small, large, error, query, diff), Settings in dark and light.
-- Not yet verified on a real Windows machine: the window itself, file dialogs, clipboard, fonts, IME input in the editor, keystroke speed at 32 KB on the GPU renderer, SyncPilot's `cmd /d /s /c` quoting with real command lines, and Open terminal (Windows Terminal, falling back to Command Prompt).
+- Key Vault encryption is checked against the published AES-256-GCM test vectors (McGrew and Viega cases 13 and 14); DPAPI round-trip and tamper rejection run on Windows CI.
+- Not yet verified on a real Windows machine: the Windows Hello prompt and the workstation-lock check, the window itself, file dialogs, clipboard, fonts, IME input in the editor, keystroke speed at 32 KB on the GPU renderer, SyncPilot's `cmd /d /s /c` quoting with real command lines, and Open terminal (Windows Terminal, falling back to Command Prompt).

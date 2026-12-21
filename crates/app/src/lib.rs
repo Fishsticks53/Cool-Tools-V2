@@ -7,6 +7,7 @@ slint::include_modules!();
 pub mod agentsync_vm;
 pub mod codepack_vm;
 pub mod jsonlab_vm;
+pub mod keyvault_vm;
 pub mod lines;
 pub mod portpilot_vm;
 pub mod registry;
@@ -235,6 +236,7 @@ pub fn setup(ui: &AppWindow) {
     agentsync_vm::install(&ui);
     syncpilot_vm::install(&ui);
     portpilot_vm::install(&ui);
+    keyvault_vm::install(&ui);
 
     let nav = ui.global::<Nav>();
     let w = ui.as_weak();
@@ -245,6 +247,9 @@ pub fn setup(ui: &AppWindow) {
         nav.set_status("Ready".into());
         if page == 0 {
             fill_home(&ui);
+        }
+        if page == keyvault_vm::PAGE {
+            keyvault_vm::on_show(&ui);
         }
         if page == portpilot_vm::PAGE {
             portpilot_vm::on_show(&ui);

@@ -55,7 +55,7 @@ pub const TOOLS: [Tool; 7] = [
         verb: "Keep API keys encrypted",
         glyph: "⚿",
         group: Group::Order,
-        ready: false,
+        ready: true,
         stage: "stage 5",
     },
     Tool {
@@ -109,7 +109,14 @@ mod tests {
         let ready: Vec<&str> = TOOLS.iter().filter(|t| t.ready).map(|t| t.name).collect();
         assert_eq!(
             ready,
-            ["CodePack", "AgentSync", "JSONLab", "PortPilot", "SyncPilot"]
+            [
+                "CodePack",
+                "AgentSync",
+                "JSONLab",
+                "Key Vault",
+                "PortPilot",
+                "SyncPilot"
+            ]
         );
     }
 }

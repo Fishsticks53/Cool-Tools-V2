@@ -9,7 +9,9 @@ use std::io::{Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+/// Windows retries a refused loopback connection for about 2 seconds
+/// before reporting it, so the limit sits above that.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
 const READ_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_REDIRECTS: u32 = 3;
 const MAX_HEADER_BYTES: usize = 16 * 1024;
@@ -70,7 +72,7 @@ impl ProbeResult {
                 self.latency_ms
             ),
             Outcome::Refused => "Not answering: the connection was refused.".into(),
-            Outcome::TimedOut => "Not answering: no reply within 3 seconds.".into(),
+            Outcome::TimedOut => "Not answering: no reply in time.".into(),
             Outcome::NotHttp => "Something is listening, but it doesn't speak HTTP.".into(),
             Outcome::LeftLoopback(to) => {
                 format!("It redirects to {to}, which isn't on this PC, so the probe stopped.")

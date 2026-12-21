@@ -1,0 +1,334 @@
+// Key Vault (UI design §6.5): locked card, then a list grouped by service
+// with a detail panel. Values stay masked until Reveal (10 s) or Copy
+// (clipboard cleared after 30 s).
+
+import { ListView, LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, Card, Chip, PageHeading, Banner, SectionLabel } from "widgets.slint";
+
+export struct SecretRow {
+    // A service heading row when true; otherwise a secret.
+    heading: bool,
+    name: string,
+    detail: string,
+}
+
+export global KeyVault {
+    // 0 no vault yet, 1 locked, 2 unlocked, 3 vault can't be read
+    in property <int> state;
+    in property <bool> busy;
+    in property <string> hello-note;
+    in property <bool> hello-ok: true;
+    in property <string> lock-text;
+    in property <string> summary;
+    in-out property <string> search;
+    in property <[SecretRow]> rows;
+    in property <int> selected: -1;
+
+    in property <string> d-name;
+    in property <string> d-service;
+    in property <[string]> d-tags;
+    in property <string> d-updated;
+    in property <string> d-masked;
+    in property <string> d-revealed;
+    in property <int> reveal-left;
+    in property <int> copy-left;
+    in property <bool> confirm-delete;
+
+    in property <bool> form-visible;
+    in property <bool> form-edit;
+    in-out property <string> f-name;
+    in-out property <string> f-service;
+    in-out property <string> f-tags;
+    in-out property <string> f-value;
+
+    in property <string> error-text;
+    in property <string> notice;
+
+    callback create();
+    callback unlock();
+    callback lock-now();
+    callback search-edited(string);
+    callback select(int);
+    callback reveal();
+    callback hide();
+    callback copy();
+    callback add();
+    callback edit();
+    callback ask-delete();
+    callback cancel-delete();
+    callback delete();
+    callback save-form();
+    callback cancel-form();
+    callback dismiss-error();
+    callback dismiss-notice();
+}
+
+component CenterCard inherits Card {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> body;
+    in property <string> action;
+    in property <bool> action-enabled: true;
+    in property <string> note;
+    callback clicked();
+    width: 460px;
+    VerticalLayout {
+        padding: Theme.space-6;
+        spacing: Theme.space-3;
+        alignment: center;
+        Text { text: root.icon; font-size: 40px; color: Theme.accent; horizontal-alignment: center; }
+        Text { text: root.title; color: Theme.text; font-size: Theme.font-large; font-weight: 600; font-family: Theme.ui-font; horizontal-alignment: center; }
+        Text { text: root.body; color: Theme.text-dim; font-family: Theme.ui-font; wrap: word-wrap; horizontal-alignment: center; }
+        if root.action != "": HorizontalLayout {
+            alignment: center;
+            Button { text: root.action; kind: 0; enabled: root.action-enabled; clicked => { root.clicked(); } }
+        }
+        if root.note != "": Text { text: root.note; color: Theme.warn; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap; horizontal-alignment: center; }
+    }
+}
+
+component SecretList inherits Card {
+    clip: true;
+    VerticalLayout {
+        padding: Theme.space-3;
+        spacing: Theme.space-2;
+        LineEdit {
+            placeholder-text: "Search names, services and tags";
+            text <=> KeyVault.search;
+            accessible-label: "Search secrets";
+            edited(t) => { KeyVault.search-edited(t); }
+        }
+        if KeyVault.rows.length == 0: Text {
+            vertical-stretch: 1;
+            text: KeyVault.search != "" ? "Nothing matches your search." : "No secrets yet. Add your first API key.";
+            color: Theme.text-dim;
+            font-family: Theme.ui-font;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        if KeyVault.rows.length > 0: ListView {
+            vertical-stretch: 1;
+            for r[i] in KeyVault.rows: Rectangle {
+                height: r.heading ? 28px : 44px;
+                border-radius: Theme.radius-control;
+                background: !r.heading && KeyVault.selected == i ? Theme.surface-2 : !r.heading && ta.has-hover ? Theme.surface-2.transparentize(50%) : transparent;
+                accessible-role: AccessibleRole.list-item;
+                accessible-label: r.heading ? r.name : r.name + ", " + r.detail;
+                accessible-item-selected: KeyVault.selected == i;
+                accessible-action-default => { if (!r.heading) { KeyVault.select(i); } }
+                ta := TouchArea { enabled: !r.heading; clicked => { KeyVault.select(i); } }
+                if r.heading: Text {
+                    x: 8px;
+                    text: r.name;
+                    color: Theme.text-dim;
+                    font-family: Theme.ui-font;
+                    font-size: Theme.font-small;
+                    font-weight: 600;
+                    vertical-alignment: bottom;
+                    height: parent.height - 4px;
+                }
+                if !r.heading: VerticalLayout {
+                    padding-left: 12px;
+                    padding-right: 8px;
+                    alignment: center;
+                    Text { text: r.name; color: Theme.text; font-family: Theme.ui-font; font-weight: 600; overflow: elide; }
+                    if r.detail != "": Text { text: r.detail; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; overflow: elide; }
+                }
+            }
+        }
+    }
+}
+
+component SecretForm inherits Card {
+    VerticalLayout {
+        padding: Theme.space-4;
+        spacing: Theme.space-3;
+        alignment: start;
+        Text { text: KeyVault.form-edit ? "Edit secret" : "Add a secret"; color: Theme.text; font-size: Theme.font-large; font-weight: 600; font-family: Theme.ui-font; }
+        SectionLabel { text: "NAME"; }
+        LineEdit { placeholder-text: "Production key"; text <=> KeyVault.f-name; accessible-label: "Name"; }
+        SectionLabel { text: "SERVICE"; }
+        LineEdit { placeholder-text: "OpenAI"; text <=> KeyVault.f-service; accessible-label: "Service"; }
+        SectionLabel { text: "TAGS (OPTIONAL, COMMA-SEPARATED)"; }
+        LineEdit { placeholder-text: "work, billing"; text <=> KeyVault.f-tags; accessible-label: "Tags"; }
+        SectionLabel { text: "VALUE"; }
+        LineEdit {
+            input-type: InputType.password;
+            placeholder-text: KeyVault.form-edit ? "Leave empty to keep the current value" : "Paste the key";
+            text <=> KeyVault.f-value;
+            accessible-label: "Secret value";
+        }
+        Text { text: "The value is encrypted as soon as you save. Cool Tools never logs or sends it anywhere."; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: end;
+            Button { text: "Cancel"; clicked => { KeyVault.cancel-form(); } }
+            Button {
+                text: "Save";
+                kind: 0;
+                enabled: KeyVault.f-name != "" && KeyVault.f-service != "" && (KeyVault.form-edit || KeyVault.f-value != "");
+                clicked => { KeyVault.save-form(); }
+            }
+        }
+    }
+}
+
+component SecretDetail inherits Card {
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-4;
+            spacing: Theme.space-3;
+            alignment: start;
+            Text { text: KeyVault.d-name; color: Theme.text; font-size: Theme.font-large; font-weight: 600; font-family: Theme.ui-font; overflow: elide; }
+            Text { text: KeyVault.d-service + " · " + KeyVault.d-updated; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; }
+            if KeyVault.d-tags.length > 0: HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                for t in KeyVault.d-tags: Chip { text: t; tone: 4; }
+            }
+
+            SectionLabel { text: "VALUE"; }
+            Rectangle {
+                min-height: 40px;
+                background: Theme.surface-2;
+                border-radius: Theme.radius-control;
+                border-width: 1px;
+                border-color: KeyVault.d-revealed != "" ? Theme.warn : Theme.border;
+                HorizontalLayout {
+                    padding: Theme.space-2;
+                    padding-left: Theme.space-3;
+                    spacing: Theme.space-2;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: KeyVault.d-revealed != "" ? KeyVault.d-revealed : KeyVault.d-masked;
+                        color: Theme.text;
+                        font-family: Theme.mono-font;
+                        vertical-alignment: center;
+                        wrap: char-wrap;
+                        accessible-label: KeyVault.d-revealed != "" ? "Revealed value" : "Hidden value";
+                    }
+                    if KeyVault.d-revealed != "": Text { text: KeyVault.reveal-left + " s"; color: Theme.warn; font-family: Theme.ui-font; font-size: Theme.font-small; vertical-alignment: center; }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if KeyVault.d-revealed == "": Button { text: "Reveal (10 s)"; clicked => { KeyVault.reveal(); } }
+                if KeyVault.d-revealed != "": Button { text: "Hide"; clicked => { KeyVault.hide(); } }
+                Button { text: KeyVault.copy-left > 0 ? "Copied · clears in " + KeyVault.copy-left + " s" : "Copy (clears in 30 s)"; kind: 0; clicked => { KeyVault.copy(); } }
+            }
+
+            Rectangle { height: 1px; background: Theme.border; }
+            if !KeyVault.confirm-delete: HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Button { text: "Edit"; clicked => { KeyVault.edit(); } }
+                Button { text: "Delete"; kind: 3; clicked => { KeyVault.ask-delete(); } }
+            }
+            if KeyVault.confirm-delete: Rectangle {
+                background: Theme.danger-bg;
+                border-radius: Theme.radius-control;
+                border-width: 1px;
+                border-color: Theme.danger;
+                VerticalLayout {
+                    padding: Theme.space-3;
+                    spacing: Theme.space-2;
+                    Text { text: "Delete " + KeyVault.d-name + " (" + KeyVault.d-service + ")?"; color: Theme.text; font-weight: 600; font-family: Theme.ui-font; wrap: word-wrap; }
+                    Text { text: "The encrypted value is removed from the vault for good. Make sure you have it somewhere else if you still need it."; color: Theme.text; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: end;
+                        Button { text: "Cancel"; clicked => { KeyVault.cancel-delete(); } }
+                        Button { text: "Delete"; kind: 3; clicked => { KeyVault.delete(); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component KeyVaultPage {
+    VerticalLayout {
+        padding: Theme.space-5;
+        spacing: Theme.space-3;
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            PageHeading {
+                horizontal-stretch: 1;
+                title: "Key Vault";
+                description: "Keep API keys encrypted on this PC. Unlocking needs Windows Hello.";
+            }
+            if KeyVault.state == 2: VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    Button { text: "+ Add secret"; kind: 0; clicked => { KeyVault.add(); } }
+                    Button { text: "Lock now"; clicked => { KeyVault.lock-now(); } }
+                }
+                Text { text: KeyVault.lock-text; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; horizontal-alignment: right; }
+            }
+        }
+
+        if KeyVault.error-text != "": Banner {
+            tone: 3;
+            title: KeyVault.error-text;
+            close => { KeyVault.dismiss-error(); }
+        }
+        if KeyVault.notice != "": Banner {
+            tone: 1;
+            title: KeyVault.notice;
+            close => { KeyVault.dismiss-notice(); }
+        }
+
+        if KeyVault.state == 0 || KeyVault.state == 1 || KeyVault.state == 3: HorizontalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            VerticalLayout {
+                alignment: center;
+                if KeyVault.state == 0: CenterCard {
+                    icon: "⚿";
+                    title: "Create your vault";
+                    body: "Your keys are encrypted with AES-256 under a key that only your Windows account can unlock. Windows Hello confirms it's you each time you open the vault.";
+                    action: KeyVault.busy ? "Waiting for Windows Hello…" : "Create vault";
+                    action-enabled: !KeyVault.busy && KeyVault.hello-ok;
+                    note: KeyVault.hello-note;
+                    clicked => { KeyVault.create(); }
+                }
+                if KeyVault.state == 1: CenterCard {
+                    icon: "🔒";
+                    title: "Vault is locked";
+                    body: KeyVault.summary;
+                    action: KeyVault.busy ? "Waiting for Windows Hello…" : "Unlock with Windows Hello";
+                    action-enabled: !KeyVault.busy && KeyVault.hello-ok;
+                    note: KeyVault.hello-note;
+                    clicked => { KeyVault.unlock(); }
+                }
+                if KeyVault.state == 3: CenterCard {
+                    icon: "⚠";
+                    title: "The vault can't be opened";
+                    body: "The vault files were left exactly as they are. See the message above for what went wrong.";
+                }
+            }
+        }
+
+        if KeyVault.state == 2: HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: Theme.space-3;
+            SecretList { width: 320px; }
+            if KeyVault.form-visible: SecretForm { horizontal-stretch: 1; }
+            if !KeyVault.form-visible && KeyVault.selected >= 0: SecretDetail { horizontal-stretch: 1; }
+            if !KeyVault.form-visible && KeyVault.selected < 0: Card {
+                horizontal-stretch: 1;
+                Text {
+                    text: KeyVault.rows.length == 0 ? "Add a secret to get started." : "Pick a secret to see it.";
+                    color: Theme.text-dim;
+                    font-family: Theme.ui-font;
+                }
+            }
+        }
+    }
+}
