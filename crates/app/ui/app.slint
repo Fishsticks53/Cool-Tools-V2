@@ -10,8 +10,9 @@ import { CodePackPage, CodePack } from "codepack.slint";
 import { AgentSyncPage, AgentSync, AgentStatus, ReviewItem, DiffRow } from "agentsync.slint";
 import { ViewLine } from "editor.slint";
 import { SyncPilotPage, SyncPilot, RepoRow, FoundRepo, CommandRow, RunRow, StepRow } from "syncpilot.slint";
+import { PortPilotPage, PortPilot, PortRow, FavChip, InfoField, InfoLine } from "portpilot.slint";
 
-export { Theme, Home, ToolTile, JsonLab, Settings, ViewLine, CodePack, AgentSync, AgentStatus, ReviewItem, DiffRow, SyncPilot, RepoRow, FoundRepo, CommandRow, RunRow, StepRow }
+export { Theme, Home, ToolTile, JsonLab, Settings, ViewLine, CodePack, AgentSync, AgentStatus, ReviewItem, DiffRow, SyncPilot, RepoRow, FoundRepo, CommandRow, RunRow, StepRow, PortPilot, PortRow, FavChip, InfoField, InfoLine }
 
 export struct NavItem {
     page: int,
@@ -178,7 +179,7 @@ export component AppWindow inherits Window {
                     if Nav.page == 2: AgentSyncPage { width: parent.width; height: parent.height; }
                     if Nav.page == 3: JsonLabPage { width: parent.width; height: parent.height; }
                     if Nav.page == 4: PlaceholderPage { width: parent.width; height: parent.height; title: "Key Vault"; description: "Encrypted API keys, unlocked with Windows Hello."; stage: "a later stage"; }
-                    if Nav.page == 5: PlaceholderPage { width: parent.width; height: parent.height; title: "PortPilot"; description: "See which process owns each port, and end it safely."; stage: "a later stage"; }
+                    if Nav.page == 5: PortPilotPage { width: parent.width; height: parent.height; }
                     if Nav.page == 6: PlaceholderPage { width: parent.width; height: parent.height; title: "MarkItDown"; description: "Convert documents to Markdown, locally."; stage: "a later stage"; }
                     if Nav.page == 7: SyncPilotPage { width: parent.width; height: parent.height; }
                     if Nav.page == 8: SettingsPage { width: parent.width; height: parent.height; }

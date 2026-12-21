@@ -153,6 +153,40 @@ fn main() {
     save(&window, &dir.join("syncpilot-detail-light.ppm"));
     ui.global::<Theme>().set_mode(1);
     ui.invoke_apply_theme();
-    ui.global::<Nav>().invoke_navigate(5);
+    // PortPilot with a few real listeners owned by this process.
+    let _l1 = std::net::TcpListener::bind("127.0.0.1:5173").ok();
+    let _l2 = std::net::TcpListener::bind("0.0.0.0:8000").ok();
+    let _l3 = std::net::UdpSocket::bind("127.0.0.1:5353").ok();
+    let web = std::env::temp_dir().join("cooltools-portpilot-demo");
+    let _ = std::fs::create_dir_all(&web);
+    let _ = std::fs::write(web.join("package.json"), r#"{"name":"demo-web"}"#);
+    let mut server = std::process::Command::new("python3")
+        .args(["-m", "http.server", "8765", "--bind", "127.0.0.1"])
+        .current_dir(&web)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok();
+    std::thread::sleep(std::time::Duration::from_millis(800));
+    ui.global::<Nav>().set_page(5);
+    cooltools::portpilot_vm::refresh_for_snapshot(&ui, None);
+    ui.global::<cooltools::PortPilot>().set_proto_filter(0);
+    ui.global::<cooltools::PortPilot>().invoke_proto_changed(0);
+    save(&window, &dir.join("portpilot.ppm"));
+    cooltools::portpilot_vm::refresh_for_snapshot(&ui, Some(5173));
+    save(&window, &dir.join("portpilot-detail.ppm"));
+    cooltools::portpilot_vm::refresh_for_snapshot(&ui, Some(8765));
+    ui.global::<cooltools::PortPilot>().invoke_ask_end(2);
+    save(&window, &dir.join("portpilot-confirm.ppm"));
+    if let Some(s) = server.as_mut() {
+        let _ = s.kill();
+        let _ = s.wait();
+    }
+    ui.global::<Theme>().set_mode(2);
+    ui.invoke_apply_theme();
+    save(&window, &dir.join("portpilot-light.ppm"));
+    ui.global::<Theme>().set_mode(1);
+    ui.invoke_apply_theme();
+    ui.global::<Nav>().invoke_navigate(6);
     save(&window, &dir.join("placeholder.ppm"));
 }

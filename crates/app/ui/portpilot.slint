@@ -1,0 +1,401 @@
+// PortPilot (UI design §6.6): who is using each port, with a detail panel
+// for the selected one. Ending a process always goes through a danger
+// confirmation that names the target.
+
+import { ListView, LineEdit, CheckBox, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, Card, Chip, PageHeading, Banner, Segmented, SectionLabel, MenuButton } from "widgets.slint";
+
+// tone: 0 neutral, 1 ok, 2 warn, 3 danger, 4 info
+export struct PortRow {
+    port: string,
+    proto: string,
+    address: string,
+    scope: string,
+    scope-tone: int,
+    process: string,
+    pid: string,
+    project: string,
+    docker: string,
+    hidden: bool,
+    favorite: bool,
+}
+
+export struct FavChip {
+    port: string,
+    text: string,
+    used: bool,
+}
+
+export struct InfoField {
+    label: string,
+    value: string,
+    // 0 normal, 1 hidden by permissions, 2 not available
+    state: int,
+}
+
+export struct InfoLine {
+    text: string,
+    detail: string,
+}
+
+export global PortPilot {
+    in property <[PortRow]> rows;
+    in property <int> selected: -1;
+    in property <string> summary;
+    in property <bool> refreshing;
+    in-out property <string> search;
+    in-out property <int> proto-filter: 1;
+    in property <string> scope-text: "Any address";
+    in property <[string]> scope-items;
+    in property <string> project-text: "All projects";
+    in property <[string]> project-items;
+    in-out property <bool> auto-refresh: true;
+    in property <bool> show-admin-banner;
+    in property <[FavChip]> favorites;
+    in-out property <string> check-text;
+    in property <string> check-answer;
+    in property <int> check-tone;
+    in property <string> error-text;
+    in property <string> notice;
+
+    // The selected row's process
+    in property <string> d-title;
+    in property <string> d-subtitle;
+    in property <string> d-access;
+    in property <[InfoField]> d-fields;
+    in property <string> d-project;
+    in property <string> d-project-detail;
+    in property <string> d-docker;
+    in property <string> d-docker-detail;
+    in property <[InfoLine]> d-children;
+    in property <[InfoLine]> d-connections;
+    in property <bool> d-has-pid;
+    in property <bool> d-has-url;
+    in property <bool> d-has-folder;
+    in property <bool> d-can-end;
+    in property <bool> d-favorite;
+    in property <string> d-port;
+    in property <string> probe-text;
+    in property <bool> probing;
+    // 0 none, 1 end process, 2 end process tree
+    in property <int> confirm-kind;
+    in property <string> confirm-title;
+    in property <string> confirm-body;
+    in property <bool> ending;
+
+    callback refresh();
+    callback search-edited(string);
+    callback proto-changed(int);
+    callback scope-selected(int);
+    callback project-selected(int);
+    callback auto-toggled(bool);
+    callback select(int);
+    callback close-detail();
+    callback copy-pid();
+    callback copy-url();
+    callback open-folder();
+    callback open-browser();
+    callback probe();
+    callback toggle-favorite();
+    callback ask-end(int);
+    callback cancel-end();
+    callback confirm-end();
+    callback check();
+    callback favorite-clicked(int);
+    callback dismiss-error();
+    callback dismiss-notice();
+    callback dismiss-admin();
+}
+
+component HeaderCell inherits Text {
+    color: Theme.text-dim;
+    font-family: Theme.ui-font;
+    font-size: Theme.font-small;
+    font-weight: 600;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Cell inherits Text {
+    color: Theme.text;
+    font-family: Theme.ui-font;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component PortTable inherits Card {
+    // Narrower columns while the detail panel is open.
+    in property <bool> compact;
+    clip: true;
+    VerticalLayout {
+        Rectangle {
+            height: 32px;
+            background: Theme.surface-2;
+            border-top-left-radius: Theme.radius-card;
+            border-top-right-radius: Theme.radius-card;
+            HorizontalLayout {
+                padding-left: Theme.space-4;
+                padding-right: Theme.space-3;
+                spacing: Theme.space-3;
+                HeaderCell { text: "PORT"; width: 64px; }
+                if !root.compact: HeaderCell { text: "PROTO"; width: 44px; }
+                HeaderCell { text: "ADDRESS"; width: root.compact ? 180px : 230px; }
+                HeaderCell { text: "PROCESS"; horizontal-stretch: 1; min-width: 90px; preferred-width: 120px; }
+                HeaderCell { text: "PID"; width: 56px; }
+                HeaderCell { text: "PROJECT"; horizontal-stretch: 1; min-width: 70px; preferred-width: 100px; }
+                if !root.compact: HeaderCell { text: "DOCKER"; width: 110px; }
+            }
+        }
+        if PortPilot.rows.length == 0: Text {
+            vertical-stretch: 1;
+            text: PortPilot.refreshing ? "Reading ports…" : "Nothing matches. Clear the search or filters to see every port.";
+            color: Theme.text-dim;
+            font-family: Theme.ui-font;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if PortPilot.rows.length > 0: ListView {
+            vertical-stretch: 1;
+            for r[i] in PortPilot.rows: Rectangle {
+                height: 38px;
+                background: PortPilot.selected == i ? Theme.surface-2 : ta.has-hover ? Theme.surface-2.transparentize(50%) : transparent;
+                accessible-role: AccessibleRole.list-item;
+                accessible-label: "Port " + r.port + " " + r.proto + ", " + r.process;
+                accessible-item-selected: PortPilot.selected == i;
+                accessible-action-default => { PortPilot.select(i); }
+                ta := TouchArea { clicked => { PortPilot.select(i); } }
+                Rectangle { x: 0; width: 3px; background: PortPilot.selected == i ? Theme.accent : transparent; }
+                HorizontalLayout {
+                    padding-left: Theme.space-4;
+                    padding-right: Theme.space-3;
+                    spacing: Theme.space-3;
+                    Cell { text: (r.favorite ? "★ " : "") + r.port; width: 64px; font-family: Theme.mono-font; font-weight: 600; }
+                    if !root.compact: Cell { text: r.proto; width: 44px; color: Theme.text-dim; font-size: Theme.font-small; }
+                    HorizontalLayout {
+                        width: root.compact ? 180px : 230px;
+                        spacing: 6px;
+                        Cell { text: r.address; font-family: Theme.mono-font; font-size: Theme.font-small; horizontal-stretch: 1; }
+                        VerticalLayout { alignment: center; Chip { text: r.scope; tone: r.scope-tone; } }
+                    }
+                    Cell { text: r.process; horizontal-stretch: 1; min-width: 90px; preferred-width: 120px; color: r.hidden ? Theme.text-dim : Theme.text; }
+                    Cell { text: r.pid; width: 56px; font-family: Theme.mono-font; font-size: Theme.font-small; color: Theme.text-dim; }
+                    Cell { text: r.project; horizontal-stretch: 1; min-width: 70px; preferred-width: 100px; }
+                    if !root.compact: Cell { text: r.docker; width: 110px; color: Theme.info; font-size: Theme.font-small; }
+                }
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+            }
+        }
+    }
+}
+
+component Detail inherits Card {
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-4;
+            spacing: Theme.space-3;
+            alignment: start;
+
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text { text: PortPilot.d-title; color: Theme.text; font-size: Theme.font-large; font-weight: 600; font-family: Theme.ui-font; overflow: elide; }
+                    Text { text: PortPilot.d-subtitle; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; overflow: elide; }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    Button { text: "✕"; kind: 2; tooltip: "Close"; clicked => { PortPilot.close-detail(); } }
+                }
+            }
+            if PortPilot.d-access != "": Text { text: PortPilot.d-access; color: Theme.warn; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap; }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if PortPilot.d-has-pid: Button { text: "Copy PID"; clicked => { PortPilot.copy-pid(); } }
+                if PortPilot.d-has-url: Button { text: "Copy URL"; clicked => { PortPilot.copy-url(); } }
+                if PortPilot.d-has-folder: Button { text: "Open folder"; clicked => { PortPilot.open-folder(); } }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if PortPilot.d-has-url: Button { text: "Open in browser"; clicked => { PortPilot.open-browser(); } }
+                if PortPilot.d-has-url: Button { text: PortPilot.probing ? "Probing…" : "Probe"; enabled: !PortPilot.probing; tooltip: "Ask the port whether it answers HTTP"; clicked => { PortPilot.probe(); } }
+                Button { text: PortPilot.d-favorite ? "★ Favourite" : "☆ Favourite"; kind: 2; tooltip: PortPilot.d-favorite ? "Remove port " + PortPilot.d-port + " from favourites" : "Add port " + PortPilot.d-port + " to favourites"; clicked => { PortPilot.toggle-favorite(); } }
+            }
+            if PortPilot.probe-text != "": Text { text: PortPilot.probe-text; color: Theme.text; font-family: Theme.ui-font; wrap: word-wrap; }
+            if PortPilot.confirm-kind == 0: HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                Button { text: "End process"; kind: 3; enabled: PortPilot.d-can-end && !PortPilot.ending; clicked => { PortPilot.ask-end(1); } }
+                Button { text: "End process tree"; kind: 3; enabled: PortPilot.d-can-end && !PortPilot.ending; clicked => { PortPilot.ask-end(2); } }
+            }
+            if PortPilot.confirm-kind != 0: Rectangle {
+                background: Theme.danger-bg;
+                border-radius: Theme.radius-control;
+                border-width: 1px;
+                border-color: Theme.danger;
+                VerticalLayout {
+                    padding: Theme.space-3;
+                    spacing: Theme.space-2;
+                    Text { text: PortPilot.confirm-title; color: Theme.text; font-weight: 600; font-family: Theme.ui-font; wrap: word-wrap; }
+                    Text { text: PortPilot.confirm-body; color: Theme.text; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: end;
+                        Button { text: "Cancel"; kind: 1; enabled: !PortPilot.ending; clicked => { PortPilot.cancel-end(); } }
+                        Button {
+                            text: PortPilot.ending ? "Ending…" : PortPilot.confirm-kind == 1 ? "End process" : "End process tree";
+                            kind: 3;
+                            enabled: !PortPilot.ending;
+                            clicked => { PortPilot.confirm-end(); }
+                        }
+                    }
+                }
+            }
+
+            SectionLabel { text: "PROCESS"; }
+            for f in PortPilot.d-fields: HorizontalLayout {
+                spacing: Theme.space-2;
+                Text { text: f.label; width: 96px; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; }
+                Text {
+                    horizontal-stretch: 1;
+                    text: f.value;
+                    color: f.state == 0 ? Theme.text : Theme.text-dim;
+                    font-family: f.state == 0 && (f.label == "Program" || f.label == "Command" || f.label == "Folder") ? Theme.mono-font : Theme.ui-font;
+                    font-size: Theme.font-small;
+                    font-italic: f.state != 0;
+                    wrap: word-wrap;
+                }
+            }
+
+            if PortPilot.d-project != "": SectionLabel { text: "PROJECT"; }
+            if PortPilot.d-project != "": Text { text: PortPilot.d-project; color: Theme.text; font-weight: 600; font-family: Theme.ui-font; }
+            if PortPilot.d-project != "": Text { text: PortPilot.d-project-detail; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap; }
+
+            if PortPilot.d-docker != "": SectionLabel { text: "DOCKER"; }
+            if PortPilot.d-docker != "": Text { text: PortPilot.d-docker; color: Theme.info; font-weight: 600; font-family: Theme.ui-font; }
+            if PortPilot.d-docker != "": Text { text: PortPilot.d-docker-detail; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; wrap: word-wrap; }
+
+            if PortPilot.d-children.length > 0: SectionLabel { text: "CHILD PROCESSES"; }
+            for c in PortPilot.d-children: HorizontalLayout {
+                spacing: Theme.space-2;
+                Text { horizontal-stretch: 1; text: c.text; color: Theme.text; font-family: Theme.ui-font; font-size: Theme.font-small; overflow: elide; }
+                Text { text: c.detail; color: Theme.text-dim; font-family: Theme.mono-font; font-size: Theme.font-small; }
+            }
+
+            if PortPilot.d-connections.length > 0: SectionLabel { text: "CONNECTIONS"; }
+            for c in PortPilot.d-connections: HorizontalLayout {
+                spacing: Theme.space-2;
+                Text { horizontal-stretch: 1; text: c.text; color: Theme.text; font-family: Theme.mono-font; font-size: Theme.font-small; overflow: elide; }
+                Text { text: c.detail; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; }
+            }
+
+        }
+    }
+}
+
+export component PortPilotPage {
+    VerticalLayout {
+        padding: Theme.space-5;
+        spacing: Theme.space-3;
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            PageHeading {
+                horizontal-stretch: 1;
+                title: "PortPilot";
+                description: "See which program is using each port, which project it belongs to, and end it safely.";
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                Button { text: PortPilot.refreshing ? "Refreshing…" : "Refresh"; kind: 0; enabled: !PortPilot.refreshing; clicked => { PortPilot.refresh(); } }
+                CheckBox {
+                    text: "Auto-refresh";
+                    checked <=> PortPilot.auto-refresh;
+                    toggled => { PortPilot.auto-toggled(self.checked); }
+                }
+            }
+        }
+
+        if PortPilot.show-admin-banner: Banner {
+            tone: 4;
+            title: "Some details are hidden. Run as administrator to see more.";
+            body: "Ports owned by system services and other users show without their folder or command line. Cool Tools never asks for administrator rights itself.";
+            close => { PortPilot.dismiss-admin(); }
+        }
+        if PortPilot.error-text != "": Banner {
+            tone: 3;
+            title: PortPilot.error-text;
+            close => { PortPilot.dismiss-error(); }
+        }
+        if PortPilot.notice != "": Banner {
+            tone: 1;
+            title: PortPilot.notice;
+            close => { PortPilot.dismiss-notice(); }
+        }
+
+        // Check a port, and favourites.
+        HorizontalLayout {
+            spacing: Theme.space-2;
+            Text { text: "Who is using port"; color: Theme.text; font-family: Theme.ui-font; vertical-alignment: center; }
+            LineEdit {
+                width: 90px;
+                placeholder-text: "5173";
+                text <=> PortPilot.check-text;
+                accessible-label: "Port to check";
+                accepted => { PortPilot.check(); }
+            }
+            Button { text: "Check"; enabled: PortPilot.check-text != ""; clicked => { PortPilot.check(); } }
+            if PortPilot.check-answer != "": VerticalLayout { alignment: center; Chip { text: PortPilot.check-answer; tone: PortPilot.check-tone; } }
+            Rectangle { horizontal-stretch: 1; }
+            for f[i] in PortPilot.favorites: Rectangle {
+                height: 28px;
+                border-radius: 14px;
+                border-width: 1px;
+                border-color: f.used ? Theme.accent : Theme.border;
+                background: fta.has-hover ? Theme.surface-2 : transparent;
+                accessible-role: AccessibleRole.button;
+                accessible-label: "Port " + f.port + ": " + f.text;
+                accessible-action-default => { PortPilot.favorite-clicked(i); }
+                fta := TouchArea { mouse-cursor: pointer; clicked => { PortPilot.favorite-clicked(i); } }
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 6px;
+                    Text { text: f.port; color: Theme.text; font-family: Theme.mono-font; font-weight: 600; vertical-alignment: center; }
+                    Text { text: f.text; color: f.used ? Theme.accent : Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; vertical-alignment: center; }
+                }
+            }
+        }
+
+        // Filters
+        HorizontalLayout {
+            spacing: Theme.space-2;
+            LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: "Search port, program, PID, project or container";
+                text <=> PortPilot.search;
+                accessible-label: "Search ports";
+                edited(t) => { PortPilot.search-edited(t); }
+            }
+            Segmented {
+                options: ["All", "TCP", "UDP"];
+                selected <=> PortPilot.proto-filter;
+                changed(i) => { PortPilot.proto-changed(i); }
+            }
+            MenuButton { text: PortPilot.scope-text; items: PortPilot.scope-items; selected(i) => { PortPilot.scope-selected(i); } }
+            MenuButton { text: PortPilot.project-text; items: PortPilot.project-items; selected(i) => { PortPilot.project-selected(i); } }
+        }
+        Text { text: PortPilot.summary; color: Theme.text-dim; font-family: Theme.ui-font; font-size: Theme.font-small; }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: Theme.space-3;
+            table := PortTable { horizontal-stretch: 1; compact: PortPilot.selected >= 0; }
+            if PortPilot.selected >= 0: Detail { width: min(390px, parent.width * 0.5); }
+        }
+    }
+}

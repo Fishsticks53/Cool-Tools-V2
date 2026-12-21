@@ -443,8 +443,10 @@ fn current_dir(pid: u32) -> Field<PathBuf> {
         return Field::Unavailable;
     }
     let units: Vec<u16> = raw
-        .chunks_exact(2)
-        .map(|c| u16::from_ne_bytes([c[0], c[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_ne_bytes(*c))
         .collect();
     let mut s = String::from_utf16_lossy(&units);
     // "C:\project\" -> "C:\project", but keep "C:\".

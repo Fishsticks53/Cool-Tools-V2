@@ -12,12 +12,14 @@ branch.
 | 3a | AgentSync instructions: user and project scope, global text plus per-agent layers, presets (starters, save, delete, import, export), diff review, drift detection, all-or-nothing apply with byte-exact rollback | Done (2026-12-19) |
 | 3b | AgentSync skills browser (skills.sh through `npx skills`) | Waiting: needs the CLI's behaviour confirmed, and it downloads and runs third-party code |
 | 3c | SyncPilot: discover and clone, fetch plus fast-forward only with plain-language skip reasons, commands through `cmd /d /s /c` in a clean environment, per-repo queue and lock, schedules with missed-run catch-up, run history with step logs | Done (2026-12-19); tray, toast notifications and start at login move to stage 7 |
-| 4 | PortPilot | Next |
-| 5 | Key Vault (security review gate) | Planned; needs crypto crates approved |
-| 6 | MarkItDown | Planned; needs document-format crates approved |
+| 4 | PortPilot: TCP/UDP sockets with owner, scope and project, Docker links, field-by-field process details, loopback-only probe, End process and End process tree with identity checks, port check and favourites | Done (2026-12-21) |
+| 5 | Key Vault (security review gate) | Next; `aes-gcm` and `zeroize` approved 2026-12-21 |
+| 6 | MarkItDown | Planned; `quick-xml` and `pdf-extract` approved 2026-12-21 |
 | 7 | Hardening: single instance, tray, installer, signing, accessibility pass | Planned |
 
 ## Verified so far
+
+- PortPilot's socket and process reading is tested against the real operating system on Linux and Windows CI: a listener and a UDP socket opened by the test show up with the test's PID, the test process's program, command line, working folder, start time and memory read back correctly, and a real child process is refused when its start time doesn't match and ended when it does.
 
 - CodePack's `manifest.json` no longer records the time it was made, so the same project gives a byte-identical ZIP (BR-CP-001); the Git commit identifies the snapshot. `git status` runs with `GIT_OPTIONAL_LOCKS=0` so the scanned project's index is never refreshed.
 - SyncPilot's update is tested against real Git repositories (a bare remote, an upstream copy and a local clone): up to date, fast-forward with commands, a failing command skipping the rest, and skips for uncommitted changes, local commits, another branch and detached HEAD. The local files are never changed when a repository is skipped.
