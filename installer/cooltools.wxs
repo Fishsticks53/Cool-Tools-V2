@@ -6,9 +6,7 @@
   "start at sign-in" entry the app may have written. User data in
   %LOCALAPPDATA%\CoolTools (settings, Key Vault, SyncPilot) is kept.
 
-  Build (see .github/workflows/ci.yml):
-    wix build -arch x64 -d Version=0.1.0 -d ExePath=target\release\cooltools.exe
-      -d IconPath=crates\app\assets\cooltools.ico installer\cooltools.wxs -o CoolTools.msi
+  Build with installer\build-msi.ps1 after a release build of cooltools.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Cool Tools"
@@ -35,7 +33,7 @@
 
     <!-- Files in the user profile need an HKCU registry key as key path and
          a RemoveFolder entry for each folder (ICE38, ICE64). -->
-    <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="*">
+    <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="{6A03052E-C246-446D-BDAA-3BDD4F180359}">
       <File Id="CoolToolsExe" Source="$(var.ExePath)" Name="cooltools.exe" />
       <RegistryValue Root="HKCU" Key="Software\CoolTools\Installer" Name="InstallFolder"
                      Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />

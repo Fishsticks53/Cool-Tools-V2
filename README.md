@@ -52,7 +52,15 @@ cargo build --release -p cooltools     # target/release/cooltools.exe
 cargo run -p cooltools --example snapshot -- out/   # headless screenshots (PPM)
 ```
 
-Every push to a branch builds `cooltools.exe` and a per-user MSI installer
+## Download
+
+Each push to the `release` branch builds the installer and attaches it to a
+GitHub Release, so you can download just the installer:
+[CoolTools-x64.msi (newest release)](https://github.com/Fishsticks53/Cool-Tools-V2/releases/latest/download/CoolTools-x64.msi).
+The release is named after the version in `Cargo.toml`; bump it for a new
+release (pushing again with the same version replaces that release's file).
+
+Every push to a branch also builds `cooltools.exe` and a per-user MSI installer
 on GitHub Actions; download them from the run's **Artifacts** section. The
 MSI installs to `%LOCALAPPDATA%\Programs\Cool Tools` without admin rights,
 adds a Start menu shortcut and can install silently with

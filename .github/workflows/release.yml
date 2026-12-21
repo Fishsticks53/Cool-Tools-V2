@@ -1,0 +1,86 @@
+name: release
+
+# Every push to the `release` branch builds the MSI, tests it, and attaches
+# it to the GitHub Release for the version in Cargo.toml (tag v<version>).
+# Bump the version for a new release; pushing again with the same version
+# replaces the installer on that version's release.
+#
+# Download link for the newest release:
+#   https://github.com/Fishsticks53/Cool-Tools-V2/releases/latest/download/CoolTools-x64.msi
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build release executable
+        run: cargo build --release --locked -p cooltools
+
+      - name: Build MSI installer
+        shell: pwsh
+        run: |
+          $msi = ./installer/build-msi.ps1 -OutName 'CoolTools-x64.msi'
+          $hash = (Get-FileHash $msi -Algorithm SHA256).Hash.ToLower()
+          "$hash  CoolTools-x64.msi" | Out-File -Encoding ascii "$msi.sha256"
+          "MSI=$msi" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Test MSI install and uninstall
+        shell: pwsh
+        run: ./installer/test-msi.ps1 -Msi $env:MSI
+
+      - name: Publish to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($meta.packages | Where-Object { $_.name -eq 'cooltools' }).version
+          $tag = "v$version"
+          $notes = @"
+          Cool Tools $version for Windows (64-bit).
+
+          Download **CoolTools-x64.msi** and run it. It installs just for you, without admin rights, and adds Cool Tools to the Start menu. The installer isn't signed yet, so Windows SmartScreen may warn first: choose More info, then Run anyway.
+
+          Built from commit $env:GITHUB_SHA.
+          "@
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $env:MSI "$env:MSI.sha256" --clobber
+          } else {
+            gh release create $tag $env:MSI "$env:MSI.sha256" --target $env:GITHUB_SHA `
+              --title "Cool Tools $version" --notes $notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed' }
+          "Installer: https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/CoolTools-x64.msi" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Keep the installer with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: cooltools-msi-x64
+          path: target/installer/CoolTools-x64.msi*
+          if-no-files-found: error
