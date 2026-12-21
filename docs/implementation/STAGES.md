@@ -14,8 +14,8 @@ branch.
 | 3c | SyncPilot: discover and clone, fetch plus fast-forward only with plain-language skip reasons, commands through `cmd /d /s /c` in a clean environment, per-repo queue and lock, schedules with missed-run catch-up, run history with step logs | Done (2026-12-19); tray, toast notifications and start at login move to stage 7 |
 | 4 | PortPilot: TCP/UDP sockets with owner, scope and project, Docker links, field-by-field process details, loopback-only probe, End process and End process tree with identity checks, port check and favourites | Done (2026-12-21) |
 | 5 | Key Vault: AES-256-GCM per secret, DPAPI-wrapped master key, Windows Hello unlock, session limits and lock with Windows, reveal for 10 s, copy kept out of clipboard history and cleared after 30 s (ADR-003) | Done (2026-12-21), except V4 migration (needs a SQLite reader crate) and the security review before release |
-| 6 | MarkItDown | Next; `quick-xml` and `pdf-extract` approved 2026-12-21 |
-| 7 | Hardening: single instance, tray, installer, signing, accessibility pass | Planned |
+| 6 | MarkItDown: native converters for Word, Excel, PowerPoint, PDF (text layer), HTML, CSV/TSV, JSON, XML and text; typed failures; two workers with cancel; collision-safe outputs inside the outputs folder; Supported formats panel | Done (2026-12-21), except the optional MCP server (FR-MD-007, its ADR is still open) |
+| 7 | Hardening: single instance, tray, installer, signing, accessibility pass | Next |
 
 ## Verified so far
 

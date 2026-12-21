@@ -17,9 +17,9 @@ use windows::Win32::System::Ole::CF_UNICODETEXT;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_OVERWRITEPROMPT,
-    FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog,
-    IFileOpenDialog, IFileSaveDialog, IShellItem, SIGDN_FILESYSPATH,
+    FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR,
+    FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog,
+    IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem, SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use windows::core::{HRESULT, HSTRING, PCWSTR};
@@ -156,6 +156,57 @@ pub(crate) fn open_dialog(
     // SAFETY: Show succeeded, so GetResult returns the chosen item.
     let item = unsafe { dialog.GetResult() }.map_err(|e| com_err("read the choice", &e))?;
     item_path(&item).map(Some)
+}
+
+/// Lets the user pick several files at once.
+pub(crate) fn open_files_dialog(
+    owner: Owner,
+    title: &str,
+    filters: &[Filter],
+) -> Result<Vec<PathBuf>> {
+    let _com = ComGuard::new()?;
+    // SAFETY: as in `open_dialog`.
+    let dialog: IFileOpenDialog =
+        unsafe { CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER) }
+            .map_err(|e| com_err("open the dialog", &e))?;
+    let specs = filter_specs(filters);
+    // SAFETY: valid dialog; flags and strings well-formed; filter buffers
+    // live until after Show returns.
+    unsafe {
+        let mut opts = dialog
+            .GetOptions()
+            .map_err(|e| com_err("set up the dialog", &e))?;
+        opts |= FOS_FORCEFILESYSTEM
+            | FOS_PATHMUSTEXIST
+            | FOS_NOCHANGEDIR
+            | FOS_FILEMUSTEXIST
+            | FOS_ALLOWMULTISELECT;
+        dialog
+            .SetOptions(opts)
+            .map_err(|e| com_err("set up the dialog", &e))?;
+        dialog
+            .SetTitle(&HSTRING::from(title))
+            .map_err(|e| com_err("set up the dialog", &e))?;
+        if !specs.specs.is_empty() {
+            dialog
+                .SetFileTypes(&specs.specs)
+                .map_err(|e| com_err("set up the dialog", &e))?;
+        }
+    }
+    if !show(&dialog, owner)? {
+        return Ok(Vec::new());
+    }
+    // SAFETY: Show succeeded, so GetResults returns the chosen items; each
+    // index is below GetCount.
+    let items = unsafe { dialog.GetResults() }.map_err(|e| com_err("read the choice", &e))?;
+    let n = unsafe { items.GetCount() }.map_err(|e| com_err("read the choice", &e))?;
+    let mut out = Vec::new();
+    for i in 0..n {
+        // SAFETY: i < n.
+        let item = unsafe { items.GetItemAt(i) }.map_err(|e| com_err("read the choice", &e))?;
+        out.push(item_path(&item)?);
+    }
+    Ok(out)
 }
 
 pub(crate) fn save_dialog(

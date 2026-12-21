@@ -66,6 +66,19 @@ pub fn pick_file(owner: Owner, title: &str, filters: &[Filter]) -> Result<Option
     }
 }
 
+/// Several files at once; an empty list when the dialog was cancelled.
+pub fn pick_files(owner: Owner, title: &str, filters: &[Filter]) -> Result<Vec<PathBuf>> {
+    #[cfg(windows)]
+    {
+        crate::windows_impl::open_files_dialog(owner, title, filters)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (owner, title, filters);
+        Err(unsupported())
+    }
+}
+
 pub fn save_file(
     owner: Owner,
     title: &str,

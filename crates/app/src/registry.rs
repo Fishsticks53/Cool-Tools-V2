@@ -73,7 +73,7 @@ pub const TOOLS: [Tool; 7] = [
         verb: "Convert documents to Markdown",
         glyph: "▤",
         group: Group::Start,
-        ready: false,
+        ready: true,
         stage: "stage 6",
     },
     Tool {
@@ -105,18 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn only_built_tools_are_marked_ready() {
-        let ready: Vec<&str> = TOOLS.iter().filter(|t| t.ready).map(|t| t.name).collect();
-        assert_eq!(
-            ready,
-            [
-                "CodePack",
-                "AgentSync",
-                "JSONLab",
-                "Key Vault",
-                "PortPilot",
-                "SyncPilot"
-            ]
-        );
+    fn every_tool_is_built() {
+        assert!(TOOLS.iter().all(|t| t.ready));
     }
 }

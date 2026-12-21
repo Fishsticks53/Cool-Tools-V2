@@ -17,6 +17,7 @@ cooltools-agentsync = { path = "../agentsync" }
 cooltools-syncpilot = { path = "../syncpilot" }
 cooltools-portpilot = { path = "../portpilot" }
 cooltools-keyvault = { path = "../keyvault" }
+cooltools-markitdown = { path = "../markitdown" }
 slint.workspace = true
 serde.workspace = true
 serde_json.workspace = true

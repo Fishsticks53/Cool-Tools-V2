@@ -224,6 +224,20 @@ fn main() {
     cooltools::keyvault_vm::lock_for_snapshot(&ui);
     save(&window, &dir.join("keyvault-locked.ppm"));
     let _ = std::fs::remove_dir_all(&vault_dir);
+    // MarkItDown with a few generated documents.
     ui.global::<Nav>().invoke_navigate(6);
-    save(&window, &dir.join("placeholder.ppm"));
+    save(&window, &dir.join("markitdown-empty.ppm"));
+    let docs = std::env::temp_dir().join(format!("cooltools-md-demo-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&docs);
+    let html = docs.join("release-notes.html");
+    std::fs::write(&html, "<html><head><title>Release notes</title></head><body><h2>Version 5</h2><p>Cool Tools is now a <b>native Windows app</b>. Highlights:</p><ul><li>Faster start-up</li><li>PortPilot and Key Vault</li></ul><table><tr><th>Tool</th><th>Status</th></tr><tr><td>JSONLab</td><td>Ready</td></tr><tr><td>MarkItDown</td><td>Ready</td></tr></table></body></html>").unwrap();
+    let csv = docs.join("prices.csv");
+    std::fs::write(&csv, "item,price\ntea,3.50\ncoffee,4.00\n").unwrap();
+    let pic = docs.join("photo.png");
+    std::fs::write(&pic, [0u8; 8]).unwrap();
+    cooltools::markitdown_vm::convert_for_snapshot(&ui, &[html, csv, pic], &docs.join("out"));
+    save(&window, &dir.join("markitdown.ppm"));
+    ui.global::<cooltools::MarkItDown>().invoke_toggle_formats();
+    save(&window, &dir.join("markitdown-formats.ppm"));
+    let _ = std::fs::remove_dir_all(&docs);
 }

@@ -17,4 +17,6 @@ Direct dependencies of Cool Tools and their licenses (read from each crate's
 | zip | 9.9.0 (deflate only) | MIT | CodePack ZIP output |
 | aes-gcm | 0.11.1 (no getrandom) | Apache-2.0 OR MIT | Key Vault encryption |
 | zeroize | 1.9.2 | Apache-2.0 OR MIT | Key Vault: wiping keys and values from memory |
+| quick-xml | 0.43.0 | MIT | MarkItDown: reading Word, Excel, PowerPoint and XML files |
+| pdf-extract | 0.12.1 | MIT | MarkItDown: PDF text |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | tests only |

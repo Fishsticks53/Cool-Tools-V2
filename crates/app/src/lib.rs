@@ -9,6 +9,7 @@ pub mod codepack_vm;
 pub mod jsonlab_vm;
 pub mod keyvault_vm;
 pub mod lines;
+pub mod markitdown_vm;
 pub mod portpilot_vm;
 pub mod registry;
 pub mod settings;
@@ -237,6 +238,7 @@ pub fn setup(ui: &AppWindow) {
     syncpilot_vm::install(&ui);
     portpilot_vm::install(&ui);
     keyvault_vm::install(&ui);
+    markitdown_vm::install(&ui);
 
     let nav = ui.global::<Nav>();
     let w = ui.as_weak();

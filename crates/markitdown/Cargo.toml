@@ -1,0 +1,20 @@
+[package]
+name = "cooltools-markitdown"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+cooltools-core = { path = "../core" }
+serde_json.workspace = true
+quick-xml.workspace = true
+pdf-extract.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

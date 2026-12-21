@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/platform", "crates/jsonlab", "crates/codepack", "crates/agentsync", "crates/syncpilot", "crates/portpilot", "crates/keyvault", "crates/app"]
+members = ["crates/core", "crates/platform", "crates/jsonlab", "crates/codepack", "crates/agentsync", "crates/syncpilot", "crates/portpilot", "crates/keyvault", "crates/markitdown", "crates/app"]
 
 [workspace.package]
 version = "0.1.0"
@@ -29,6 +29,9 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate
 # the operating system through cooltools-platform.
 aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"] }
 zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
+# MarkItDown (approved 2026-12-21).
+quick-xml = "=0.43.0"
+pdf-extract = "=0.12.1"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
