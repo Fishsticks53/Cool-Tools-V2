@@ -226,27 +226,39 @@ export component AppWindow inherits Window {
         height: parent.height;
         background: #00000080;
         TouchArea { }
-        Card {
-            width: min(440px, parent.width - 48px);
-            height: dlg.preferred-height;
-            dlg := VerticalLayout {
-                padding: Theme.space-6;
-                spacing: Theme.space-3;
-                Text {
-                    text: "Keep Cool Tools running?";
-                    color: Theme.text; font-size: Theme.font-medium; font-weight: 600;
-                    accessible-role: AccessibleRole.text;
+        // Escape cancels (the window stays open); focus starts on the
+        // recommended button so Enter or Space answers straight away.
+        init => { keep-btn.focus(); }
+        FocusScope {
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    Shell.close-dialog = false;
+                    return accept;
                 }
-                Text {
-                    text: "In the notification area, Cool Tools keeps running scheduled SyncPilot updates and opens again with one click. You can change this later in Settings.";
-                    color: Theme.text-dim; wrap: word-wrap;
-                }
-                CheckBox { text: "Remember my choice"; checked <=> Shell.remember-choice; }
-                HorizontalLayout {
-                    spacing: Theme.space-2;
-                    alignment: end;
-                    Button { text: "Quit"; kind: 1; clicked => { Shell.close-choice(false, Shell.remember-choice); } }
-                    Button { text: "Keep in tray"; kind: 0; clicked => { Shell.close-choice(true, Shell.remember-choice); } }
+                return reject;
+            }
+            Card {
+                width: min(440px, parent.width - 48px);
+                height: dlg.preferred-height;
+                dlg := VerticalLayout {
+                    padding: Theme.space-6;
+                    spacing: Theme.space-3;
+                    Text {
+                        text: "Keep Cool Tools running?";
+                        color: Theme.text; font-size: Theme.font-medium; font-weight: 600;
+                        accessible-role: AccessibleRole.text;
+                    }
+                    Text {
+                        text: "In the notification area, Cool Tools keeps running scheduled SyncPilot updates and opens again with one click. You can change this later in Settings.";
+                        color: Theme.text-dim; wrap: word-wrap;
+                    }
+                    CheckBox { text: "Remember my choice"; checked <=> Shell.remember-choice; }
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+                        alignment: end;
+                        Button { text: "Quit"; kind: 1; clicked => { Shell.close-choice(false, Shell.remember-choice); } }
+                        keep-btn := Button { text: "Keep in tray"; kind: 0; clicked => { Shell.close-choice(true, Shell.remember-choice); } }
+                    }
                 }
             }
         }
