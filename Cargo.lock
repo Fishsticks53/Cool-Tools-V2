@@ -874,6 +874,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cooltools-portpilot"
+version = "0.1.0"
+dependencies = [
+ "cooltools-core",
+ "cooltools-platform",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cooltools-syncpilot"
 version = "0.1.0"
 dependencies = [
