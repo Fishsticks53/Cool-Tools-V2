@@ -15,7 +15,7 @@ branch.
 | 4 | PortPilot: TCP/UDP sockets with owner, scope and project, Docker links, field-by-field process details, loopback-only probe, End process and End process tree with identity checks, port check and favourites | Done (2026-12-21) |
 | 5 | Key Vault: AES-256-GCM per secret, DPAPI-wrapped master key, Windows Hello unlock, session limits and lock with Windows, reveal for 10 s, copy kept out of clipboard history and cleared after 30 s (ADR-003) | Done (2026-12-21), except V4 migration (needs a SQLite reader crate) and the security review before release |
 | 6 | MarkItDown: native converters for Word, Excel, PowerPoint, PDF (text layer), HTML, CSV/TSV, JSON, XML and text; typed failures; two workers with cancel; collision-safe outputs inside the outputs folder; Supported formats panel | Done (2026-12-21), except the optional MCP server (FR-MD-007, its ADR is still open) |
-| 7 | Hardening: single instance, tray, installer, signing, accessibility pass | In progress: single instance, tray icon and menu, close question, start at sign-in and SyncPilot batch notices done (2026-12-21); installer, signing and accessibility pass next |
+| 7 | Hardening: single instance, tray, installer, signing, accessibility pass | In progress: single instance, tray icon and menu, close question, start at sign-in and SyncPilot batch notices done (2026-12-21); per-user MSI installer built and tested on GitHub Actions (WiX 5.0.2); signing waits on a certificate |
 
 ## Verified so far
 

@@ -20,3 +20,9 @@ Direct dependencies of Cool Tools and their licenses (read from each crate's
 | quick-xml | 0.43.0 | MIT | MarkItDown: reading Word, Excel, PowerPoint and XML files |
 | pdf-extract | 0.12.1 | MIT | MarkItDown: PDF text |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | tests only |
+
+Build tools (not shipped inside the app):
+
+| Tool | Version | License | Used for |
+|---|---|---|---|
+| WiX Toolset | 5.0.2 | MS-RL | Building the MSI installer on GitHub Actions. Pinned below version 6, which adds the Open Source Maintenance Fee terms for revenue-generating products. |

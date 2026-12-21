@@ -55,3 +55,52 @@ jobs:
           name: cooltools-windows-x64
           path: target/release/cooltools.exe
           if-no-files-found: error
+
+      # Per-user MSI with WiX 5.0.2 (MS-RL; versions 6 and later add the
+      # Open Source Maintenance Fee terms, so the version is pinned).
+      - name: Build MSI installer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
+          $version = ($meta.packages | Where-Object { $_.name -eq 'cooltools' }).version
+          New-Item -ItemType Directory -Force target\installer | Out-Null
+          $msi = "target\installer\CoolTools-$version-x64.msi"
+          wix build -arch x64 -d "Version=$version" -d "ExePath=target\release\cooltools.exe" `
+            -d "IconPath=crates\app\assets\cooltools.ico" installer\cooltools.wxs -o $msi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "MSI=$msi" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      # Installs, checks and uninstalls the MSI on the runner (per-user,
+      # silent), including removal of the start-at-sign-in entry.
+      - name: Test MSI install and uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          function Invoke-Msi($msiArgs, $log) {
+            $p = Start-Process msiexec.exe -ArgumentList $msiArgs -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content $log -Tail 60; throw "msiexec exited with $($p.ExitCode)" }
+          }
+          Invoke-Msi "/i `"$env:MSI`" /qn /l*v install.log" install.log
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\Cool Tools\cooltools.exe'
+          $lnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Cool Tools.lnk'
+          if (-not (Test-Path $exe)) { throw "cooltools.exe was not installed at $exe" }
+          if (-not (Test-Path $lnk)) { throw "Start menu shortcut missing at $lnk" }
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          New-ItemProperty -Path $run -Name 'Cool Tools' -Value "`"$exe`" --background" -PropertyType String -Force | Out-Null
+          Invoke-Msi "/x `"$env:MSI`" /qn /l*v uninstall.log" uninstall.log
+          if (Test-Path $exe) { throw 'cooltools.exe is still there after uninstall' }
+          if (Test-Path $lnk) { throw 'Start menu shortcut is still there after uninstall' }
+          if ((Get-ItemProperty -Path $run).PSObject.Properties.Name -contains 'Cool Tools') {
+            throw 'The start-at-sign-in entry was not removed'
+          }
+          Write-Host 'MSI installed, checked and uninstalled cleanly.'
+
+      - name: Upload MSI installer (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cooltools-msi-x64
+          path: target/installer/*.msi
+          if-no-files-found: error

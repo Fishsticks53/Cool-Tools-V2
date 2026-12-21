@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cool Tools per-user MSI (WiX Toolset 5.0.2, MS-RL licensed).
+  Installs to %LOCALAPPDATA%\Programs\Cool Tools without asking for admin
+  rights, adds a Start menu shortcut, and on uninstall removes the
+  "start at sign-in" entry the app may have written. User data in
+  %LOCALAPPDATA%\CoolTools (settings, Key Vault, SyncPilot) is kept.
+
+  Build (see .github/workflows/ci.yml):
+    wix build -arch x64 -d Version=0.1.0 -d ExePath=target\release\cooltools.exe
+      -d IconPath=crates\app\assets\cooltools.ico installer\cooltools.wxs -o CoolTools.msi
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Cool Tools"
+           Manufacturer="Cool Tools"
+           Version="$(var.Version)"
+           UpgradeCode="{2CCBAAE3-7D24-4379-AA7A-6647030E5D7C}"
+           Scope="perUser"
+           Language="1033"
+           Compressed="yes">
+    <SummaryInformation Description="Cool Tools: local developer utilities for Windows" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Cool Tools is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="CoolToolsIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="CoolToolsIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Cool Tools" />
+      </Directory>
+    </StandardDirectory>
+
+    <!-- Files in the user profile need an HKCU registry key as key path and
+         a RemoveFolder entry for each folder (ICE38, ICE64). -->
+    <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="*">
+      <File Id="CoolToolsExe" Source="$(var.ExePath)" Name="cooltools.exe" />
+      <RegistryValue Root="HKCU" Key="Software\CoolTools\Installer" Name="InstallFolder"
+                     Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />
+    </Component>
+
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="*">
+      <Shortcut Id="CoolToolsShortcut" Name="Cool Tools" Description="Local developer utilities"
+                Target="[#CoolToolsExe]" WorkingDirectory="INSTALLFOLDER" Icon="CoolToolsIcon" />
+      <RegistryValue Root="HKCU" Key="Software\CoolTools\Installer" Name="StartMenuShortcut"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!-- On a real uninstall (not an upgrade), have the app delete its own
+         Run value so Windows doesn't try to start a removed program. -->
+    <CustomAction Id="RemoveStartAtLogin" FileRef="CoolToolsExe"
+                  ExeCommand="--remove-start-at-login" Execute="immediate" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveStartAtLogin" Before="RemoveFiles"
+              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
